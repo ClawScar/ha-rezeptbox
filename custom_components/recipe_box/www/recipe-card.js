@@ -3634,11 +3634,62 @@ const bindDetail = (root, hass, entityId, checked, dispatcher, options = {}) => 
   });
 };
 
+/* December decoration above the recipe list: falling snow, a tree and two
+ * presents. It is decoration only, so it stays hidden from screen readers,
+ * carries no controls, disappears in print and stands still when the system
+ * asks for less motion. Outside December the band is not rendered at all. */
+const WINTER_TREE_ICON = `<svg class="winter-tree" viewBox="0 0 32 40" aria-hidden="true">
+    <path fill="#2f7d4f" d="M16 1 27 15H21l7 9h-7l7 8H4l7-8H4l7-9H5z"/>
+    <path fill="#f4f9ff" d="M16 1 27 15H21l-5-6-5 6H5z"/>
+    <rect x="14.5" y="32" width="3" height="6" rx="1" fill="#6b4326"/>
+  </svg>`;
+
+const WINTER_GIFT_ICON = `<svg class="winter-gift" viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="8.5" width="18" height="4" rx="1" fill="currentColor"/>
+    <rect x="5" y="12.5" width="6" height="8.5" rx="1" fill="currentColor"/>
+    <rect x="13" y="12.5" width="6" height="8.5" rx="1" fill="currentColor"/>
+    <path fill="currentColor" d="M12 8.5c-2.8 0-4.6-1-4.6-2.6 0-1.4 1.4-2.2 2.6-1.7 1 .4 2 1.6 2 3.3v1Zm0 0c0-1.7 1-2.9 2-3.3 1.2-.5 2.6.3 2.6 1.7 0 1.6-1.8 2.6-4.6 2.6Z"/>
+    <rect x="11" y="8.5" width="2" height="12.5" fill="#f4f9ff" opacity=".85"/>
+  </svg>`;
+
+const winterFlake = (index) => {
+  const left = Math.round((index * 8.1 + 3) % 96);
+  const size = 7 + (index % 3) * 4;
+  const delay = ((index * 0.9) % 6).toFixed(1);
+  const duration = (5.5 + (index % 4) * 1.6).toFixed(1);
+  return `<svg class="winter-flake" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="left:${left}%;width:${size}px;height:${size}px;animation-delay:-${delay}s;animation-duration:${duration}s">
+    <path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M12 6l-2.1-2.1M12 6l2.1-2.1M12 18l-2.1 2.1M12 18l2.1 2.1"/>
+  </svg>`;
+};
+
+const isDecember = (date = new Date()) => date.getMonth() === 11;
+
+const winterDecorHtml = (date = new Date()) => {
+  if (!isDecember(date)) return "";
+  const flakes = Array.from({ length: 12 }, (_, index) => winterFlake(index)).join("");
+  return `<div class="winter-decor" aria-hidden="true">
+    <div class="winter-snowfall">${flakes}</div>
+    ${WINTER_TREE_ICON}
+    <div class="winter-gifts">${WINTER_GIFT_ICON}${WINTER_GIFT_ICON}</div>
+  </div>`;
+};
+
 const STYLES = `<style>
   :host { display: block; }
   /* No overflow clipping here: any overflow on the card stops the sticky tab
    * bar from sticking to the page. The card background covers the corners. */
   ha-card { overflow: visible; }
+  .winter-decor { position: relative; height: 58px; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px) 0 0; background: linear-gradient(180deg, #15385c 0%, #2a6592 100%); }
+  .winter-decor::after { content: ""; position: absolute; left: -5%; right: -5%; bottom: -12px; height: 22px; border-radius: 50% 50% 0 0; background: #eef6fc; }
+  .winter-snowfall { position: absolute; inset: 0; overflow: hidden; }
+  .winter-flake { position: absolute; top: -6px; color: #f7fbff; opacity: 0.85; animation-name: winter-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
+  @keyframes winter-fall { 0% { transform: translateY(-10px) rotate(0deg); opacity: 0; } 12% { opacity: 0.9; } 100% { transform: translateY(70px) rotate(140deg); opacity: 0.2; } }
+  .winter-tree { position: absolute; left: 14px; bottom: 6px; width: 40px; height: 48px; z-index: 1; }
+  .winter-gifts { position: absolute; right: 14px; bottom: 7px; z-index: 1; display: flex; align-items: flex-end; gap: 5px; color: #c8372d; }
+  .winter-gift { width: 27px; height: 27px; }
+  .winter-gift:last-child { width: 21px; height: 21px; color: #1f7a6b; }
+  @media (prefers-reduced-motion: reduce) { .winter-flake { animation: none; opacity: 0.7; } }
+  @media print { .winter-decor { display: none !important; } }
   .recipe-image { display: block; width: 100%; max-height: 260px; object-fit: cover; }
   .content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   h2 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--primary-text-color); }
@@ -4876,6 +4927,7 @@ class RecipeBoxListCard extends HTMLElement {
 
     this.shadowRoot.innerHTML = `${STYLES}
       <ha-card>
+        ${winterDecorHtml()}
         <div class="content">
           <div class="list-header">
             <h2>${escapeHtml(this._title())}</h2>

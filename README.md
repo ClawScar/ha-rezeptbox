@@ -47,6 +47,9 @@ photo, groups, portions and tickable ingredients.*
   Assistant (handwriting included), and edit stored recipes later.
 - **Backup and offline cache** – export and re-import all recipes, the meal plan
   and groups as JSON; the last loaded recipe stays available offline.
+- **Winter decoration in December** – falling snow, a Christmas tree and
+  presents sit above the recipe list. It appears in December only, respects
+  reduced motion and stays out of printouts.
 
 Rezepte mit einem Link importieren und direkt im Dashboard anzeigen – ohne
 Copy-and-paste. Die Rezeptbox startet leer; Rezepte kommen später über das
@@ -87,6 +90,9 @@ Einkaufsliste.
   Mengen der eingestellten Portionszahl
 - **Offline-Cache**: das zuletzt geladene Rezept wird lokal gespeichert und
   bleibt verfügbar, wenn die Quellseite nicht erreichbar ist
+- **Winterdeko im Dezember**: Schneeflocken, Tannenbaum und Geschenke
+  schmücken den Kopf der Rezeptliste – nur im Dezember, ohne die Bedienung zu
+  stören und ohne Bewegung bei aktivierter Reduzierung
 - **Einstellbares Aktualisierungsintervall** (Standard: 24 Stunden, 0 = nie)
 - **Einkaufsliste ohne Dubletten**: gleiche Zutaten werden zusammengerechnet („2 Zwiebeln“ + „3 Zwiebeln“ → „5 Zwiebeln“, 500 g + 500 g → 1 kg), auch über mehrere Rezepte hinweg
 - **Nur fehlende Zutaten**: abgehakte Zutaten bleiben auf Wunsch von der Einkaufsliste
