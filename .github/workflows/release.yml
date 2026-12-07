@@ -16,6 +16,7 @@ jobs:
   release:
     name: Publish release
     runs-on: "ubuntu-latest"
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: "actions/checkout@v4"
