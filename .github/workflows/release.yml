@@ -41,6 +41,10 @@ jobs:
           print(f"Tag {tag} matches version {version}")
           PY
 
+      - name: Release name from the tag
+        id: meta
+        run: echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
       - name: Build release notes
         run: |
           tag="${GITHUB_REF_NAME}"
@@ -64,6 +68,10 @@ jobs:
       - name: Create release
         uses: "softprops/action-gh-release@v2"
         with:
+          # Release titles follow the existing releases: 3.0.7, not v3.0.7.
+          name: ${{ steps.meta.outputs.name }}
           body_path: "release-notes.md"
           prerelease: ${{ contains(github.ref_name, '-') }}
-          make_latest: true
+          # A beta must not become the "Latest" release on GitHub; the stable
+          # tag stays the one HACS and visitors see first.
+          make_latest: ${{ !contains(github.ref_name, '-') }}
