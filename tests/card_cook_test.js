@@ -255,6 +255,16 @@ const main = async () => {
   // 12. The overlay is a full screen layer and respects reduced motion.
   has(STYLES, ".cook-backdrop { position: fixed; inset: 0;");
   has(STYLES, "min-height: 48px", "the step buttons stay tappable");
+  has(
+    STYLES,
+    "padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "the next button clears the system navigation bar"
+  );
+  has(
+    STYLES,
+    "height: 100%; min-height: 0",
+    "the overlay fills the visible area, not 100vh"
+  );
   has(STYLES, "@media (prefers-reduced-motion: reduce)");
   has(STYLES, ".cook-ingredients[hidden] { display: none; }");
 
@@ -263,7 +273,7 @@ const main = async () => {
     1,
     "one cook button per detail view"
   );
-  console.log("card_cook_test: 31 checks passed");
+  console.log("card_cook_test: 33 checks passed");
 };
 
 main().catch((error) => {

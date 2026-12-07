@@ -4018,15 +4018,19 @@ const STYLES = `<style>
   .plan-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
   button.suggest-week { width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; background: none; border: 1px solid var(--primary-color); color: var(--primary-color); cursor: pointer; }
   .footer button.cook-open { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); font-weight: 600; }
-  .cook-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; background: var(--card-background-color, #fff); overflow-y: auto; }
-  .cook-mode { width: 100%; max-width: 900px; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+  .cook-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; background: var(--card-background-color, #fff); overflow: hidden; }
+  /* The mode fills the visible area instead of 100vh: on phones 100vh reaches
+   * behind the browser bars and pushed the next button under the navigation
+   * bar. The safe-area padding keeps the buttons above gesture and system
+   * keys; only the step text scrolls. */
+  .cook-mode { width: 100%; max-width: 900px; height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
   .cook-head { display: flex; align-items: center; gap: 10px; }
   .cook-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cook-progress { flex: none; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
   button.cook-close { flex: none; width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); background: none; color: var(--primary-text-color); font-size: 1.1rem; cursor: pointer; }
-  .cook-step { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; justify-content: center; font-size: 1.45rem; line-height: 1.45; }
+  .cook-step { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; justify-content: center; font-size: 1.45rem; line-height: 1.45; }
   .cook-step .step-timer { align-self: flex-start; font-size: 0.95rem; }
-  .cook-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cook-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
   .cook-actions button { flex: 1 1 120px; min-height: 48px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; font-family: inherit; cursor: pointer; }
   button.cook-prev, button.cook-ingredients-toggle { background: none; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); color: var(--primary-text-color); }
   button.cook-next { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); }
