@@ -19,6 +19,8 @@ jobs:
         uses: "actions/setup-python@v5"
         with:
           python-version: "3.13"
+      - name: Install the pinned runtime requirement
+        run: 'pip install "pypdf==7.3.0"'
       - name: Python unit tests
         run: "python -m unittest discover -s tests -q"
       - name: Set up Node
@@ -45,6 +47,6 @@ jobs:
       - name: Install Home Assistant and the test harness
         run: |
           python -m pip install --upgrade pip
-          pip install "homeassistant==2025.1.4" "pytest-homeassistant-custom-component==0.13.205"
+          pip install "homeassistant==2025.1.4" "pytest-homeassistant-custom-component==0.13.205" "pypdf==7.3.0"
       - name: Smoke tests
         run: "python -m pytest tests/ha_smoke -q -o asyncio_mode=auto -p no:cacheprovider"
