@@ -352,3 +352,107 @@ move_group:
           options:
             - up
             - down
+
+add_week_to_shopping_list:
+  fields:
+    date:
+      example: "2026-12-07"
+      selector:
+        date:
+
+suggest_week_plan:
+  fields:
+    start:
+      example: "2026-12-07"
+      selector:
+        date:
+    days:
+      default: 7
+      example: 7
+      selector:
+        number:
+          min: 1
+          max: 14
+          step: 1
+          mode: box
+    max_time:
+      example: 45
+      selector:
+        number:
+          min: 1
+          max: 1440
+          step: 5
+          mode: box
+    groups:
+      example:
+        - Familie
+      selector:
+        text:
+          multiple: true
+    overwrite:
+      default: false
+      selector:
+        boolean:
+    apply:
+      default: false
+      selector:
+        boolean:
+
+import_recipe_file:
+  fields:
+    path:
+      example: rezepte.paprikarecipes
+      selector:
+        text:
+    content:
+      example: '[{"name": "Omas Apfelkuchen"}]'
+      selector:
+        text:
+          multiline: true
+    encoding:
+      default: text
+      selector:
+        select:
+          options:
+            - text
+            - base64
+    filename:
+      example: mealie-export.json
+      selector:
+        text:
+    format:
+      default: auto
+      selector:
+        select:
+          options:
+            - auto
+            - paprika
+            - mealie
+            - nextcloud
+            - recipe_box
+            - pdf
+    groups:
+      example:
+        - Importiert
+      selector:
+        text:
+          multiple: true
+
+answer:
+  fields:
+    question:
+      required: true
+      selector:
+        select:
+          options:
+            - meal
+            - plan
+            - week_shopping
+    recipe:
+      example: Lasagne
+      selector:
+        text:
+    date:
+      example: "2026-12-11"
+      selector:
+        text:

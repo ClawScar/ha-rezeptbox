@@ -26,6 +26,7 @@ except ModuleNotFoundError:  # pragma: no cover
 
     class Platform:
         SENSOR = "sensor"
+        CALENDAR = "calendar"
         BUTTON = "button"
 
     const.Platform = Platform

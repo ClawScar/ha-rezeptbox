@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Kürbissuppe",
+    "description": "Cremige Suppe für kalte Tage",
+    "recipeIngredient": [
+      "1 Hokkaido-Kürbis",
+      "500 ml Gemüsebrühe",
+      "200 ml Sahne"
+    ],
+    "recipeInstructions": [
+      {"text": "Kürbis würfeln."},
+      {"text": "Mit Brühe 20 Minuten kochen."},
+      {"text": "Pürieren und Sahne einrühren."}
+    ],
+    "recipeYield": "4 Portionen",
+    "tags": [{"name": "Herbst"}, {"name": "Suppe"}],
+    "orgURL": "https://mealie.example.org/g/home/r/kurbissuppe",
+    "image": "https://mealie.example.org/api/media/recipes/1/images/original.webp"
+  },
+  {
+    "name": "Ofengemüse",
+    "recipeIngredient": ["2 Zucchini", "1 Paprika", "3 EL Olivenöl"],
+    "recipeInstructions": {"instructionGroups": [
+      {"name": "Vorbereiten", "steps": [{"text": "Gemüse schneiden."}]},
+      {"name": "Backen", "steps": [{"text": "25 Minuten bei 200 Grad backen."}]}
+    ]},
+    "recipeYield": 2,
+    "orgURL": ""
+  }
+]

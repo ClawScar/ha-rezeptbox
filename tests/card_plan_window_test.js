@@ -287,12 +287,16 @@ assert.equal(HELPERS.stepPlanOffset(0, 7, []), 7);
 assert.equal(HELPERS.stepPlanOffset(84, 7, []), 84);
 assert.equal(HELPERS.stepPlanOffset(0, -7, []), 0, "no past days, no scrolling back");
 
-// 12. Week shopping takes only recipes of the visible window.
+// 12. Week shopping hands the visible week to the integration once.
+//     The window (and its free-text days) is filtered in the integration;
+//     the card only names the week it shows, and asks nothing for a week
+//     without a planned recipe.
 const calls = [];
 const shoppingHass = {
   ...hassFor([lasagne, curry, note, { ...lasagne, date: inDays(20) }]),
   callService: async (domain, service, data) => {
     calls.push({ domain, service, data });
+    return { response: { count: 2, recipes: ["Lasagne", "Curry"] } };
   },
 };
 const shoppingCard = new RecipeBoxListCard();
@@ -304,25 +308,34 @@ const runShopping = async (offset) => {
   calls.length = 0;
   shoppingCard._planOffset = offset;
   await shoppingCard._weekShopping();
-  return calls.map((call) => call.data.entity_id);
+  return calls.map((call) => call.data.date);
 };
 
 const main = async () => {
-  assert.deepEqual(await runShopping(0), ["sensor.lasagne", "sensor.curry"]);
-  assert.deepEqual(await runShopping(7), []);
+  assert.deepEqual(
+    await runShopping(0),
+    [HELPERS.weekDays(7, 0)[0].iso],
+    "one call with the first visible day as the anchor"
+  );
+  assert.deepEqual(await runShopping(7), [], "an empty week asks nothing");
   assert.deepEqual(
     await runShopping(14),
-    ["sensor.lasagne"],
-    "the recipe two weeks ahead counts only in its own window"
+    [HELPERS.weekDays(7, 14)[0].iso],
+    "the anchor follows the browsed week"
   );
   assert.ok(
-    calls.every((call) => call.service === "add_to_shopping_list"),
-    "every week entry goes through the shopping service"
+    calls.every((call) => call.service === "add_week_to_shopping_list"),
+    "the week goes through one integration service"
   );
-  assert.ok(
-    calls.every((call) => call.data.entity_id !== undefined),
-    "free-text days never reach the shopping list"
+
+  // A window with free-text days only has nothing to shop.
+  shoppingCard._hass = { ...shoppingHass, states: hassFor([note]).states };
+  assert.deepEqual(
+    await runShopping(0),
+    [],
+    "free-text days never trigger a shopping call"
   );
+  shoppingCard._hass = shoppingHass;
 
   // 13. Cleanup removes only past days.
   const pruned = [];

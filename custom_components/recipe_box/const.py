@@ -6,7 +6,7 @@ from homeassistant.const import Platform
 
 DOMAIN = "recipe_box"
 NAME = "Rezeptbox"
-VERSION = "3.0.7"
+VERSION = "3.1.0-beta.1"
 
 CONF_URL = "url"
 CONF_UPDATE_INTERVAL_HOURS = "update_interval_hours"
@@ -18,7 +18,7 @@ DEFAULT_UPDATE_INTERVAL_HOURS = 24
 
 DATA_HUB = "hub"
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.CALENDAR, Platform.BUTTON]
 
 # Bundled Lovelace card
 CARD_URL_PATH = f"/{DOMAIN}"
@@ -56,6 +56,9 @@ SERVICE_SET_RECIPE_IMAGE = "set_recipe_image"
 SERVICE_SET_FAVORITE = "set_favorite"
 SERVICE_CLEANUP_RECIPE_IMAGES = "cleanup_recipe_images"
 SERVICE_ADD_GROUP = "add_group"
+SERVICE_ADD_WEEK_TO_SHOPPING_LIST = "add_week_to_shopping_list"
+SERVICE_SUGGEST_WEEK_PLAN = "suggest_week_plan"
+SERVICE_IMPORT_RECIPE_FILE = "import_recipe_file"
 SERVICE_REMOVE_GROUP = "remove_group"
 SERVICE_RENAME_GROUP = "rename_group"
 SERVICE_MOVE_GROUP = "move_group"
@@ -82,6 +85,19 @@ ATTR_FAVORITES = "favorites"
 ATTR_PLAN = "plan"
 ATTR_DATE = "date"
 ATTR_WRITE_BACKUP = "write_backup"
+ATTR_START = "start"
+ATTR_DAYS = "days"
+ATTR_APPLY = "apply"
+ATTR_OVERWRITE = "overwrite"
+ATTR_MAX_TIME = "max_time"
+ATTR_PATH = "path"
+ATTR_CONTENT = "content"
+ATTR_ENCODING = "encoding"
+ATTR_FILENAME = "filename"
+ATTR_FORMAT = "format"
+
+# A day window for the meal plan shortcuts (week shopping and suggestions).
+PLAN_WINDOW_DAYS = 7
 MANUAL_URL_PREFIX = "manual://"
 
 KNOWN_IMPORT_ERRORS = {

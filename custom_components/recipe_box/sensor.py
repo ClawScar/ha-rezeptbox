@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -11,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, NAME
 from .coordinator import RecipeHub
@@ -36,7 +38,7 @@ async def async_setup_entry(
     for recipe in hub.recipes.values():
         add(recipe)
     hub.add_entity_adder(add)
-    async_add_entities([RecipePlanSensor(hub)])
+    async_add_entities([RecipePlanSensor(hub), RecipeTodaySensor(hub)])
 
 
 class RecipeSensorBase(CoordinatorEntity[RecipeHub], SensorEntity):
@@ -146,6 +148,50 @@ class RecipePlanSensor(CoordinatorEntity[RecipeHub], SensorEntity):
             "plan": self.coordinator.plan_entries(),
             "groups": self.coordinator.groups,
             "favorites": sorted(self.coordinator.favorites),
+        }
+
+
+class RecipeTodaySensor(CoordinatorEntity[RecipeHub], SensorEntity):
+    """What is planned for today, with tomorrow as an attribute."""
+
+    _attr_has_entity_name = True
+    _attr_name = None
+    _attr_translation_key = "today"
+    _attr_icon = "mdi:silverware-fork-knife"
+    _attr_unique_id = f"{DOMAIN}_today"
+
+    def __init__(self, hub: RecipeHub) -> None:
+        super().__init__(hub)
+        # Own device, so the entity id is sensor.rezeptbox_heute and does not
+        # collide with the meal plan sensor on the same device.
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, "today")},
+            name=f"{NAME} Heute",
+            manufacturer=NAME,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    def _entry(self, day: date) -> dict[str, Any]:
+        """Return the plan entry of one day, if there is one."""
+        iso = day.isoformat()
+        for item in self.coordinator.plan_entries():
+            if item.get("date") == iso:
+                return item
+        return {}
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the title (or label) planned for today."""
+        return str(self._entry(dt_util.now().date()).get("title") or "") or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return today and tomorrow as plain dictionaries."""
+        today = dt_util.now().date()
+        return {
+            "date": today.isoformat(),
+            "today": self._entry(today),
+            "tomorrow": self._entry(today + timedelta(days=1)),
         }
 
 

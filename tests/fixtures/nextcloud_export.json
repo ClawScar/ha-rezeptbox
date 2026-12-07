@@ -1,0 +1,29 @@
+[
+  {
+    "id": 12,
+    "name": "Pfannkuchen",
+    "description": "Grundrezept",
+    "recipeIngredient": [
+      "250 g Mehl",
+      "2 Eier",
+      "500 ml Milch"
+    ],
+    "recipeInstructions": [
+      {"text": "Alle Zutaten zu einem glatten Teig verrühren."},
+      {"text": "Portionsweise in der Pfanne goldbraun backen."}
+    ],
+    "recipeYield": "8 Stück",
+    "keywords": "#Frühstück #süß",
+    "url": "https://cookbook.example.org/index.php/apps/cookbook/recipe/12",
+    "image": "https://cookbook.example.org/data/pfannkuchen.jpg"
+  },
+  {
+    "name": "Linseneintopf",
+    "recipeIngredient": ["250 g Linsen", "2 Karotten", "1 l Wasser"],
+    "recipeInstructions": "Linsen waschen.\nAlles 30 Minuten köcheln lassen.",
+    "recipeYield": 4,
+    "keywords": "Eintopf, Winter",
+    "url": "",
+    "image": ""
+  }
+]

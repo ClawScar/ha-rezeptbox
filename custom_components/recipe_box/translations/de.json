@@ -207,18 +207,18 @@
           "name": "Rezept",
           "description": "Rezeptbox-Sensor des Rezepts."
         },
-            "url": {
-     "name": "Rezept-URL",
-     "description": "Quelladresse (Alternative zum Sensor)."
-    },
-    "label": {
-     "name": "Bezeichnung",
-     "description": "Freier Tag ohne Rezept, z. B. Reste oder Auswärts."
-    },
-    "servings": {
-     "name": "Portionen",
-     "description": "Portionen für diesen Tag."
-    }
+        "url": {
+          "name": "Rezept-URL",
+          "description": "Quelladresse (Alternative zum Sensor)."
+        },
+        "label": {
+          "name": "Bezeichnung",
+          "description": "Freier Tag ohne Rezept, z. B. Reste oder Auswärts."
+        },
+        "servings": {
+          "name": "Portionen",
+          "description": "Portionen für diesen Tag."
+        }
       }
     },
     "clear_meal_plan": {
@@ -336,6 +336,94 @@
           "description": "up oder down."
         }
       }
+    },
+    "add_week_to_shopping_list": {
+      "name": "Woche auf die Einkaufsliste",
+      "description": "Übernimmt alle geplanten Rezepte einer Woche auf die Einkaufsliste, mit den Portionen des jeweiligen Tages. Reste- und Auswärts-Tage bleiben außen vor.",
+      "fields": {
+        "date": {
+          "name": "Wochenanker",
+          "description": "Ein Tag der Woche, die übernommen wird. Ohne Datum gilt die laufende Woche ab heute."
+        }
+      }
+    },
+    "suggest_week_plan": {
+      "name": "Woche vorschlagen",
+      "description": "Schlägt Rezepte für offene Tage vor: Favoriten bevorzugt, zuletzt Gekochtes und bereits Geplantes ausgelassen. Mit apply wird der Plan direkt geschrieben.",
+      "fields": {
+        "start": {
+          "name": "Erster Tag",
+          "description": "Erster Tag des Vorschlags. Ohne Datum heute."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Anzahl der Tage, 1 bis 14."
+        },
+        "max_time": {
+          "name": "Höchstens Minuten",
+          "description": "Nur Rezepte, deren Gesamtzeit höchstens so viele Minuten beträgt."
+        },
+        "groups": {
+          "name": "Gruppen",
+          "description": "Nur Rezepte aus diesen Gruppen vorschlagen."
+        },
+        "overwrite": {
+          "name": "Belegte Tage überschreiben",
+          "description": "Auch Tage ersetzen, an denen schon ein Rezept oder ein Notiztag steht."
+        },
+        "apply": {
+          "name": "Plan übernehmen",
+          "description": "true schreibt die Vorschläge in den Wochenplan, false gibt sie nur zurück."
+        }
+      }
+    },
+    "import_recipe_file": {
+      "name": "Rezepte aus Datei importieren",
+      "description": "Liest Rezept-Sammlungen aus Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, einer Rezeptbox-Sicherung oder PDFs mit Text ein.",
+      "fields": {
+        "path": {
+          "name": "Pfad",
+          "description": "Datei im Home-Assistant-Konfigurationsordner, zum Beispiel rezepte.paprikarecipes."
+        },
+        "content": {
+          "name": "Inhalt",
+          "description": "Dateiinhalt direkt, als Text oder Base64. Die Karte nutzt diesen Weg für den Upload."
+        },
+        "encoding": {
+          "name": "Kodierung",
+          "description": "text für JSON, base64 für Binärdateien wie .paprikarecipes oder PDF."
+        },
+        "filename": {
+          "name": "Dateiname",
+          "description": "Dateiname des Inhalts; hilft bei der Formaterkennung."
+        },
+        "format": {
+          "name": "Format",
+          "description": "auto erkennt das Format; sonst fest vorgeben."
+        },
+        "groups": {
+          "name": "Gruppen",
+          "description": "Gruppe(n), in die alle importierten Rezepte einsortiert werden."
+        }
+      }
+    },
+    "answer": {
+      "name": "Rezeptbox beantworten",
+      "description": "Interne Antwort für die Assist-Sätze: was heute oder morgen geplant ist, der Plan oder der Wochen-Einkauf.",
+      "fields": {
+        "question": {
+          "name": "Frage",
+          "description": "meal (heute/morgen), plan oder week_shopping."
+        },
+        "recipe": {
+          "name": "Rezept",
+          "description": "Rezeptname für das Einplanen."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Tag zum Einplanen, als ISO-Datum oder ‚morgen‘."
+        }
+      }
     }
   },
   "exceptions": {
@@ -371,6 +459,24 @@
     },
     "invalid_group": {
       "message": "Eine Gruppe braucht einen Namen."
+    },
+    "unknown_format": {
+      "message": "Die Datei ist kein bekanntes Rezeptformat. Unterstützt werden Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, eine Rezeptbox-Sicherung und PDFs mit Text."
+    },
+    "invalid_file": {
+      "message": "Die Datei konnte nicht gelesen werden."
+    },
+    "no_recipes": {
+      "message": "In der Datei wurden keine Rezepte gefunden."
+    },
+    "path_outside_config": {
+      "message": "Der Pfad muss im Home-Assistant-Konfigurationsordner liegen."
+    },
+    "file_too_large": {
+      "message": "Die Datei ist zu groß (höchstens 25 MB)."
+    },
+    "pdf_without_text": {
+      "message": "Das PDF enthält keinen lesbaren Text. Fotografiere die Seiten stattdessen mit dem Foto-Scanner."
     }
   },
   "entity": {
@@ -380,11 +486,19 @@
       },
       "meal_plan": {
         "name": "Wochenplan"
+      },
+      "today": {
+        "name": "Heute"
       }
     },
     "button": {
       "shopping_list": {
         "name": "Zutaten auf die Liste"
+      }
+    },
+    "calendar": {
+      "meal_plan": {
+        "name": "Wochenplan"
       }
     }
   }

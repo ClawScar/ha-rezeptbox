@@ -207,18 +207,18 @@
           "name": "Recipe",
           "description": "Rezeptbox sensor of the recipe."
         },
-            "url": {
-     "name": "Recipe URL",
-     "description": "Source URL (alternative to the sensor)."
-    },
-    "label": {
-     "name": "Label",
-     "description": "Free-text day without a recipe, e.g. leftovers or eating out."
-    },
-    "servings": {
-     "name": "Servings",
-     "description": "Servings for this day."
-    }
+        "url": {
+          "name": "Recipe URL",
+          "description": "Source URL (alternative to the sensor)."
+        },
+        "label": {
+          "name": "Label",
+          "description": "Free-text day without a recipe, e.g. leftovers or eating out."
+        },
+        "servings": {
+          "name": "Servings",
+          "description": "Servings for this day."
+        }
       }
     },
     "clear_meal_plan": {
@@ -336,6 +336,94 @@
           "description": "up or down."
         }
       }
+    },
+    "add_week_to_shopping_list": {
+      "name": "Add week to shopping list",
+      "description": "Adds every planned recipe of one week to the shopping list, with the servings of that day. Leftover and eating-out days are skipped.",
+      "fields": {
+        "date": {
+          "name": "Week anchor",
+          "description": "Any day of the week to add. Without a date the current week from today is used."
+        }
+      }
+    },
+    "suggest_week_plan": {
+      "name": "Suggest a week",
+      "description": "Suggests recipes for open days: favourites first, recently cooked and already planned meals left out. With apply the plan is written directly.",
+      "fields": {
+        "start": {
+          "name": "First day",
+          "description": "First day of the suggestion, today by default."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Number of days, 1 to 14."
+        },
+        "max_time": {
+          "name": "At most minutes",
+          "description": "Only recipes whose total time is at most this many minutes."
+        },
+        "groups": {
+          "name": "Groups",
+          "description": "Only suggest recipes from these groups."
+        },
+        "overwrite": {
+          "name": "Replace planned days",
+          "description": "Also replace days that already hold a recipe or a note."
+        },
+        "apply": {
+          "name": "Apply plan",
+          "description": "true writes the suggestions into the meal plan, false only returns them."
+        }
+      }
+    },
+    "import_recipe_file": {
+      "name": "Import recipes from a file",
+      "description": "Reads recipe collections from Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, a Rezeptbox backup or PDFs with a text layer.",
+      "fields": {
+        "path": {
+          "name": "Path",
+          "description": "File inside the Home Assistant configuration folder, for example recipes.paprikarecipes."
+        },
+        "content": {
+          "name": "Content",
+          "description": "File content directly, as text or Base64. The card uses this for uploads."
+        },
+        "encoding": {
+          "name": "Encoding",
+          "description": "text for JSON, base64 for binary files such as .paprikarecipes or PDF."
+        },
+        "filename": {
+          "name": "File name",
+          "description": "Name of the content; helps with format detection."
+        },
+        "format": {
+          "name": "Format",
+          "description": "auto detects the format, otherwise set it explicitly."
+        },
+        "groups": {
+          "name": "Groups",
+          "description": "Group(s) every imported recipe is sorted into."
+        }
+      }
+    },
+    "answer": {
+      "name": "Answer recipe box question",
+      "description": "Internal answer for the Assist sentences: what is planned today or tomorrow, the plan, or the weekly shopping list.",
+      "fields": {
+        "question": {
+          "name": "Question",
+          "description": "meal (today/tomorrow), plan or week_shopping."
+        },
+        "recipe": {
+          "name": "Recipe",
+          "description": "Recipe name to plan."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day to plan, as ISO date or 'tomorrow'."
+        }
+      }
     }
   },
   "exceptions": {
@@ -371,6 +459,24 @@
     },
     "invalid_group": {
       "message": "A group needs a name."
+    },
+    "unknown_format": {
+      "message": "The file is not a known recipe format. Supported are Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, a Rezeptbox backup and PDFs with text."
+    },
+    "invalid_file": {
+      "message": "The file could not be read."
+    },
+    "no_recipes": {
+      "message": "No recipes were found in the file."
+    },
+    "path_outside_config": {
+      "message": "The path has to be inside the Home Assistant configuration folder."
+    },
+    "file_too_large": {
+      "message": "The file is too large (25 MB at most)."
+    },
+    "pdf_without_text": {
+      "message": "The PDF has no readable text. Photograph the pages with the photo scanner instead."
     }
   },
   "entity": {
@@ -380,11 +486,19 @@
       },
       "meal_plan": {
         "name": "Meal plan"
+      },
+      "today": {
+        "name": "Today"
       }
     },
     "button": {
       "shopping_list": {
         "name": "Add ingredients to shopping list"
+      }
+    },
+    "calendar": {
+      "meal_plan": {
+        "name": "Meal plan"
       }
     }
   }

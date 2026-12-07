@@ -45,6 +45,13 @@ photo, groups, portions and tickable ingredients.*
   day’s photo or arrow to open the recipe; the back arrow returns to the plan.
   Without a remembered tab the card starts on the plan while the current week
   has something planned, and on the recipe list otherwise.
+- **Calendar, today and suggestions** – the plan is also a calendar entity and
+  a “today” sensor for dashboards, automations and Assist, and **Suggest a
+  week** fills the open days with favourites.
+- **Cooking mode, file import and Assist** – a full-screen step view keeps the
+  screen awake in the kitchen; collections from Paprika, Mealie, Nextcloud
+  Cookbook and text PDFs import in one go; German and English Assist sentences
+  answer “what am I cooking today?”.
 - **Own recipes and photo scanner** – add family recipes without a link, read
   printed recipe cards with the built-in offline OCR or the AI set up in Home
   Assistant (handwriting included), and edit stored recipes later.
@@ -107,6 +114,12 @@ Einkaufsliste.
 - **Foto-Scanner** für gedruckte Rezeptkarten: mehrere Seiten fotografieren, Text mit Tesseract direkt im Browser erkennen lassen und als Rezeptvorschlag im Formular prüfen – ohne KI-Dienst, ohne Internet, ohne Serverpakete; auf Wunsch liest stattdessen die in Home Assistant eingerichtete KI (z. B. Gemini) die Fotos und erkennt dann auch Handschrift; das erste Foto wird das Rezeptfoto
 - **Rezepte bearbeiten**: Titel, Portionen, Zutaten, Zubereitung, Tags und Foto eines gespeicherten Rezepts über **Bearbeiten** in der Detailansicht oder den Service `recipe_box.update_recipe` ändern
 - **Wochenplan** zum Blättern: sieben Tage ab heute, eine Woche vor und zurück, Rezeptbilder, Heute-Markierung, geplante Tage direkt an der Rezeptzeile, Reste-/Auswärts-Tage ohne Rezept und Einkauf für die sichtbare Woche; ein Tipp auf Foto oder Pfeil öffnet das geplante Rezept, **Zurück** landet wieder im Wochenplan
+- **Woche vorschlagen**: füllt offene Tage mit Rezepten – Favoriten dreifach gewichtet, zuletzt Gekochtes und schon Geplantes ausgelassen; auf Wunsch mit Zeitlimit oder nur aus bestimmten Gruppen. Der Vorschlag erscheint zuerst als Liste und wird erst nach **Übernehmen** in den Plan geschrieben
+- **Wochenplan als Kalender**: die Entität `calendar.rezeptbox_wochenplan` zeigt jeden geplanten Tag als Ganztages-Termin im Home-Assistant-Kalender, auf Dashboards und in Automationen; **Reste** und **Auswärts** erscheinen als Titel ohne Rezept
+- **Heute-Sensor**: `sensor.rezeptbox_heute` trägt das heutige Gericht im Zustand und heute wie morgen als Attribute – für Template-Karten, Ansagen und Automationen
+- **Kochmodus**: **Kochen** in der Detailansicht öffnet die Zubereitung im Vollbild, ein Schritt groß, mit Zurück/Weiter, Pfeiltasten, Fortschritt, Zutaten-Spickzettel und Bildschirm-an (Wake Lock), damit das Display in der Küche nicht sperrt
+- **Import aus anderen Sammlungen**: Paprika (`.paprikarecipes`), Mealie, Nextcloud Cookbook, eine Rezeptbox-Sicherung und PDFs mit Text – entweder als Datei in der Karte (bis 8 MB) oder per Service mit einem Pfad im Konfigurationsordner. PDFs brauchen `pypdf` in der Home-Assistant-Umgebung; fehlt es, verweist die Meldung auf den Foto-Scanner
+- **Assist**: „Was koche ich heute?“, „Was steht morgen auf dem Plan?“, „Setz Lasagne auf den Plan“, „Woche auf die Einkaufsliste“ – deutsche und englische Sätze, die den Plan lesen und schreiben
 - **Sicherung**: alle Rezepte und den Wochenplan per Speichern-Dialog als JSON sichern und wieder einlesen
 - **Mehr pro Rezept**: Nährwerte, Druckansicht, Schritt-Timer („25 Minuten“ antippen) und ein Aktualisieren-Button mit sichtbarem Fehlerstatus
 - **Button-Entität** „Zutaten auf die Liste“ je Rezept für Dashboard und Automationen
@@ -243,14 +256,14 @@ nicht auftauchen, trage die Ressource einmal manuell unter **Einstellungen →
 Dashboards → Ressourcen** ein – am besten mit derselben Versionskennung:
 
 ```yaml
-url: /recipe_box/recipe-card.js?v=3.0.7
+url: /recipe_box/recipe-card.js?v=3.1.0-beta.1
 type: module
 ```
 
 Eine ältere manuelle Ressource ohne `?v=` kann noch aus dem Cache laufen und
 Änderungen verdecken; dann diese Ressource löschen, Home Assistant neu starten
 und in der App zusätzlich den Frontend-Cache leeren. Welche Kartenversion
-aktiv ist, steht unter **Daten → Sicherung** („Karte 3.0.7“).
+aktiv ist, steht unter **Daten → Sicherung** („Karte 3.1.0-beta.1“).
 
 ### Rezeptliste mit Detailansicht
 
@@ -490,6 +503,8 @@ importierte Rezept selbst bleibt unverändert.
 | `sensor.<rezept>` | Gesamtzeit in Minuten (Device-Class `duration`) |
 | `sensor.<rezept>_portionen` | Anzahl der Portionen |
 | `sensor.rezeptbox_wochenplan` | Anzahl der geplanten Tage; Attribut `plan` mit Datum, Titel, Quelle und Portionen, Attribut `groups` mit allen angelegten Gruppen und `favorites` mit den Quell-URLs aller Favoriten |
+| `sensor.rezeptbox_heute` | Titel des heute geplanten Gerichts (oder `unbekannt`); Attribute `date`, `today` und `tomorrow` mit Datum, Titel, Quelle und Portionen |
+| `calendar.rezeptbox_wochenplan` | Ein Ganztages-Termin je geplantem Tag, inklusive `Reste`/`Auswärts` |
 | `button.<rezept>_zutaten_auf_die_liste` | Fügt die Zutaten des Rezepts der Einkaufsliste hinzu |
 
 Der Haupt-Sensor trägt alle Rezeptdaten als Attribute:
@@ -738,6 +753,66 @@ Verschiebt eine Gruppe einen Platz nach oben oder unten. Die gespeicherte
 Reihenfolge bestimmt die Tab-Leiste der Rezeptliste und bleibt über Neustarts
 hinweg erhalten; die Karte nutzt den Service über die Pfeile im Tab **Daten**.
 
+### `recipe_box.add_week_to_shopping_list`
+
+| Feld | Pflicht | Beschreibung |
+| --- | --- | --- |
+| `date` | nein | Ein Tag der Woche, die übernommen wird (ISO-Datum); ohne Datum die laufende Woche ab heute |
+
+Übernimmt alle geplanten Rezepte der sieben Tage auf die Einkaufsliste, jeweils mit
+den Portionen des Tages. Reste-/Auswärts-Tage werden übersprungen. Antwortet mit
+`count` und `recipes`. Die Karte nutzt diesen Service für **Woche auf die
+Einkaufsliste**; damit lässt sich der Wocheneinkauf auch per Automation auslösen.
+
+### `recipe_box.suggest_week_plan`
+
+| Feld | Pflicht | Beschreibung |
+| --- | --- | --- |
+| `start` | nein | Erster Tag des Vorschlags; ohne Datum heute |
+| `days` | nein | Anzahl der Tage, 1 bis 14 (Standard: 7) |
+| `max_time` | nein | Nur Rezepte mit höchstens so vielen Minuten Gesamtzeit |
+| `groups` | nein | Nur Rezepte aus diesen Gruppen |
+| `overwrite` | nein | Auch belegte Tage ersetzen (Standard: `false`) |
+| `apply` | nein | `true` schreibt den Vorschlag in den Plan (Standard: `false`) |
+
+Schlägt je offenem Tag ein Rezept vor. Favoriten werden dreifach gewichtet,
+Rezepte der letzten zwei Wochen und bereits geplante Tage bleiben außen vor;
+reicht die Sammlung nicht für alle Tage, beginnt die Auswahl von vorn, aber nie
+mit dem Gericht des Vortags. Antwortet mit `plan` (Datum, Titel, Quelle,
+Portionen), `applied` und `start`. Die Karte zeigt den Vorschlag erst als Liste
+und übernimmt ihn nach **Übernehmen**.
+
+### `recipe_box.import_recipe_file`
+
+| Feld | Pflicht | Beschreibung |
+| --- | --- | --- |
+| `path` | eins von beiden | Datei im Home-Assistant-Konfigurationsordner, z. B. `rezepte.paprikarecipes` |
+| `content` | eins von beiden | Dateiinhalt direkt (Text oder Base64) |
+| `encoding` | nein | `text` (Standard) oder `base64` |
+| `filename` | nein | Dateiname, hilft bei der Formaterkennung |
+| `format` | nein | `auto` (Standard), `paprika`, `mealie`, `nextcloud`, `recipe_box` oder `pdf` |
+| `groups` | nein | Gruppen, in die alle importierten Rezepte einsortiert werden |
+
+Liest eine fremde Sammlung ein: Paprika-Export, Mealie, Nextcloud Cookbook,
+eine Rezeptbox-Sicherung oder ein PDF mit Textebene. PDFs setzen das Paket
+`pypdf` in der Home-Assistant-Umgebung voraus; fehlt es oder hat das PDF keine
+Textebene, verweist die Meldung auf den Foto-Scanner der Karte. Rezepte ohne Quelle bekommen einen internen
+Schlüssel, Duplikate und defekte Einträge landen unter `errors`, ohne den Import
+abzubrechen. Antwortet mit `imported`, `failed`, `total`, `format` und `errors`.
+Die Karte bietet denselben Import als Dateiauswahl im Tab **Daten** an (bis 8 MB);
+größere Sammlungen laufen über `path`.
+
+### `recipe_box.answer`
+
+| Feld | Pflicht | Beschreibung |
+| --- | --- | --- |
+| `question` | ja | `meal`, `plan` oder `week_shopping` |
+| `recipe` | nein | Rezeptname für das Einplanen |
+| `date` | nein | Tag als ISO-Datum, `heute` oder `morgen` |
+
+Interner Service hinter den Assist-Sätzen; antwortet mit `speech`. Er lässt sich
+auch direkt aufrufen, wenn die Antwort in einem Skript gebraucht wird.
+
 ## Unterstützte Seiten
 
 - **Chefkoch** – primär über die JSON-API, fallback auf JSON-LD der Webseite
@@ -794,7 +869,12 @@ custom_components/recipe_box/
   coordinator.py     Rezeptsammlung, Abruf, Cache, Aktualisierungsintervall
   scraper.py         HTTP: Chefkoch-API und HTML-Abruf
   parser.py          Reine Parser (JSON-LD, Chefkoch, Zeiten, Mengen)
-  sensor.py          Rezept-, Portionen- und Wochenplan-Sensor
+  importer.py        Fremde Sammlungen: Paprika, Mealie, Nextcloud, PDF
+  suggestion.py      Wochenvorschlag (Favoriten, Zeitlimit, Gruppen)
+  plan.py            Wochenplan-Einträge und Kalender-Termine
+  intents.py         Assist-Intents und Sätze
+  sensor.py          Rezept-, Portionen-, Wochenplan- und Heute-Sensor
+  calendar.py        Wochenplan als Kalender-Entität
   button.py          Button „Zutaten auf die Liste“ je Rezept
   shopping.py        Schreiben und Zusammenführen auf der Einkaufsliste
   frontend.py        Auslieferung der Lovelace-Karte
@@ -813,6 +893,14 @@ node tests/card_scaling_test.js
 
 Der zweite Befehl prüft die Umrechnung der Lovelace-Karte direkt in Node
 (Einheiten, Zutaten im Plural und der unveränderte Originaltext).
+
+Die Workflows unter `.github/workflows` führen diese Tests bei jedem Push und
+Pull Request aus: Unit- und Kartentests ohne Home Assistant sowie die
+Smoke-Tests gegen die Mindestversion. Ein wöchentlicher Lauf prüft zusätzlich
+die jeweils neueste Home-Assistant-Version. Ein Release entsteht automatisch aus
+einem `v*`-Tag; liegt `docs/release-notes/<tag>.md` vor, wird dieser Text
+verwendet, sonst die Commit-Liste seit dem vorigen Tag. Der Workflow bricht ab,
+wenn Tag und `manifest.json` nicht dieselbe Version nennen.
 
 Der Einkaufslisten-Service wird zusätzlich mit einem Home-Assistant-Smoke-Test
 abgesichert (Portionen mit und ohne `servings`, ein altes Rezept ohne

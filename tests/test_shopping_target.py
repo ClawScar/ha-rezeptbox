@@ -29,6 +29,7 @@ except ModuleNotFoundError:  # pragma: no cover
         """Stand-in for the Home Assistant platform enum."""
 
         SENSOR = "sensor"
+        CALENDAR = "calendar"
         BUTTON = "button"
 
     const.Platform = Platform

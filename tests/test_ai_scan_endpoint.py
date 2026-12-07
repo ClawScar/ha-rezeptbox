@@ -74,6 +74,7 @@ def _install_stubs() -> None:
 
     class Platform:
         SENSOR = "sensor"
+        CALENDAR = "calendar"
         BUTTON = "button"
 
     const.Platform = Platform

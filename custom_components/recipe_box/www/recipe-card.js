@@ -23,7 +23,7 @@
  * servings along, so the shopping list also gets the scaled amounts.
  */
 
-const CARD_VERSION = "3.0.7";
+const CARD_VERSION = "3.1.0-beta.1";
 const DETAIL_TYPE = "recipe-box-card";
 const LIST_TYPE = "recipe-box-list";
 const PANEL_TYPE = "recipe-box-panel";
@@ -2659,10 +2659,16 @@ const planHtml = (hass, entries, settings = {}, offset = 0) => {
     }
     <div class="plan-body">
       ${rows}
-      <button class="week-shopping" type="button">${tr(
-      "Woche auf die Einkaufsliste",
-      "Add the week to the shopping list"
-    )}</button>
+      <div class="plan-actions">
+        <button class="suggest-week" type="button">${tr(
+          "Woche vorschlagen",
+          "Suggest a week"
+        )}</button>
+        <button class="week-shopping" type="button">${tr(
+        "Woche auf die Einkaufsliste",
+        "Add the week to the shopping list"
+      )}</button>
+      </div>
     </div>
   </div>`;
 };
@@ -3039,9 +3045,16 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
           ${attributes.image_url ? `<button class="photo-remove" type="button">${tr("Foto entfernen", "Remove photo")}</button>` : ""}
         </div>`
       : "";
+  const cookButton =
+    !forPrint &&
+    meta.cook &&
+    Array.isArray(attributes.instructions) &&
+    attributes.instructions.length
+      ? `<button class="cook-open" type="button">${tr("Kochen", "Cook")}</button>`
+      : "";
   const footer = forPrint
     ? ""
-    : `<div class="footer">${favorite}${source}${refresh}${editButton}${printButton}${shopping}</div>`;
+    : `<div class="footer">${cookButton}${favorite}${source}${refresh}${editButton}${printButton}${shopping}</div>`;
 
   return `${image}
     <div class="content">
@@ -3253,6 +3266,113 @@ const deleteDialogHtml = (titles) => {
   </div>`;
 };
 
+/* The steps of a recipe, trimmed for the cooking mode. */
+const cookSteps = (state) => {
+  const attributes = (state && state.attributes) || {};
+  return Array.isArray(attributes.instructions)
+    ? attributes.instructions
+        .map((step) => String(step || "").trim())
+        .filter(Boolean)
+    : [];
+};
+
+/* Full screen cooking mode: one step at a time, big enough to read from a
+ * step away, with the ingredient list one tap behind it. The state lives on
+ * the card so a sensor update does not throw the cook back to step one. */
+const cookOverlayHtml = (state, checked, servings, index, showIngredients) => {
+  const attributes = (state && state.attributes) || {};
+  const steps = cookSteps(state);
+  if (!steps.length) return "";
+  const safeIndex = Math.max(
+    0,
+    Math.min(steps.length - 1, Number.isFinite(Number(index)) ? Number(index) : 0)
+  );
+  const base = Number(attributes.servings);
+  const chosen = Number(servings);
+  const factor =
+    Number.isFinite(base) && base > 0 && Number.isFinite(chosen) && chosen > 0
+      ? chosen / base
+      : 1;
+  const last = safeIndex === steps.length - 1;
+  const ingredientList = ingredientsHtml(attributes, checked, factor);
+  return `<div class="cook-backdrop">
+    <div class="cook-mode" role="dialog" aria-modal="true" aria-label="${escapeHtml(
+      tr("Kochmodus", "Cooking mode")
+    )}">
+      <div class="cook-head">
+        <span class="cook-title">${escapeHtml(recipeTitle(state))}</span>
+        <span class="cook-progress">${safeIndex + 1} / ${steps.length}</span>
+        <button class="cook-close" type="button" title="${tr(
+          "Kochmodus schließen",
+          "Close cooking mode"
+        )}" aria-label="${tr(
+    "Kochmodus schließen",
+    "Close cooking mode"
+  )}">✕</button>
+      </div>
+      <div class="cook-step">
+        <span class="cook-step-text">${escapeHtml(steps[safeIndex])}</span>
+        ${stepTimers(steps[safeIndex])
+          .map(
+            (minutes) =>
+              `<button class="step-timer" type="button" data-timer="${safeIndex}" data-minutes="${minutes}">⏱ ${minutes} ${tr("Min.", "min")}</button>`
+          )
+          .join("")}
+      </div>
+      <div class="cook-actions">
+        <button class="cook-prev" type="button"${safeIndex === 0 ? " disabled" : ""}>← ${tr(
+          "Zurück",
+          "Back"
+        )}</button>
+        <button class="cook-ingredients-toggle" type="button" aria-expanded="${Boolean(
+          showIngredients && ingredientList
+        )}"${ingredientList ? "" : " disabled"}>${tr(
+          "Zutaten",
+          "Ingredients"
+        )}</button>
+        <button class="cook-next" type="button">${last ? tr("Fertig", "Done") : `${tr("Weiter", "Next")} →`}</button>
+      </div>
+      <div class="cook-ingredients"${showIngredients && ingredientList ? "" : " hidden"}>${ingredientList}</div>
+    </div>
+  </div>`;
+};
+
+/* The plan suggestion is only a proposal until the second tap: the dialog
+ * lists every visible day, so it is clear what stays untouched. */
+const suggestDialogHtml = (suggestion, days) => {
+  if (!suggestion) return "";
+  const byDate = new Map(
+    (suggestion.plan || []).map((item) => [String(item.date || ""), item])
+  );
+  const rows = (days || [])
+    .map((day) => {
+      const item = byDate.get(day.iso);
+      const title = item ? String(item.title || "") : "";
+      return `<li class="suggest-day"><span class="suggest-date">${escapeHtml(
+        shortDayLabel(day.iso)
+      )}</span><span class="suggest-title">${
+        title ? escapeHtml(title) : `<em>${tr("frei", "free")}</em>`
+      }</span></li>`;
+    })
+    .join("");
+  return `<div class="dialog-backdrop suggest-backdrop">
+    <div class="dialog suggest-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(
+      tr("Woche vorschlagen", "Suggest a week")
+    )}">
+      <h3>${tr("Woche vorschlagen", "Suggest a week")}</h3>
+      <p class="tab-hint">${tr(
+        "Nur freie Tage werden gefüllt. Übernehme den Vorschlag, wenn er passt.",
+        "Only empty days are filled. Apply the suggestion when it fits."
+      )}</p>
+      <ul class="suggest-list">${rows}</ul>
+      <div class="dialog-actions">
+        <button class="dialog-cancel" type="button">${tr("Abbrechen", "Cancel")}</button>
+        <button class="suggest-apply" type="button">${tr("Übernehmen", "Apply")}</button>
+      </div>
+    </div>
+  </div>`;
+};
+
 /* The backup dialog is opened after the export service answered. Every
  * action runs in its own user gesture: the browser only shows its save
  * dialog or the share sheet when the click is handled synchronously, and an
@@ -3306,6 +3426,23 @@ const deleteButtonHtml = (entityId, pending) => `<button class="delete${pending 
 
 /* The frontend wraps a service response as { context, response }; some
  * versions handed back the payload itself. Accept both shapes. */
+/* File reading for the import: JSON travels as text, a Paprika collection or
+ * a PDF as base64, because both are binary and the integration decodes them. */
+const readFileAs = (file, mode) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error || new Error("read failed"));
+    reader.onload = () => resolve(String(reader.result || ""));
+    if (mode === "text") reader.readAsText(file);
+    else reader.readAsDataURL(file);
+  });
+
+const base64FromDataUrl = (value) => {
+  const text = String(value || "");
+  const comma = text.indexOf(",");
+  return comma >= 0 ? text.slice(comma + 1) : text;
+};
+
 const serviceResponse = (reply) =>
   reply && typeof reply === "object" && reply.context && "response" in reply
     ? reply.response
@@ -3885,6 +4022,32 @@ const STYLES = `<style>
   .manual-body input, .manual-body textarea { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); background: var(--card-background-color, transparent); color: var(--primary-text-color); font-size: 0.88rem; font-family: inherit; }
   .manual-body button, button.week-shopping { align-self: flex-start; background: var(--primary-color); color: var(--text-primary-color, #fff); border: none; border-radius: 6px; padding: 8px 14px; font-size: 0.88rem; cursor: pointer; }
   button.week-shopping { grid-column: 1 / -1; width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; }
+  .plan-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+  button.suggest-week { width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; background: none; border: 1px solid var(--primary-color); color: var(--primary-color); cursor: pointer; }
+  .footer button.cook-open { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); font-weight: 600; }
+  .cook-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; background: var(--card-background-color, #fff); overflow-y: auto; }
+  .cook-mode { width: 100%; max-width: 900px; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+  .cook-head { display: flex; align-items: center; gap: 10px; }
+  .cook-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cook-progress { flex: none; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
+  button.cook-close { flex: none; width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); background: none; color: var(--primary-text-color); font-size: 1.1rem; cursor: pointer; }
+  .cook-step { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; justify-content: center; font-size: 1.45rem; line-height: 1.45; }
+  .cook-step .step-timer { align-self: flex-start; font-size: 0.95rem; }
+  .cook-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cook-actions button { flex: 1 1 120px; min-height: 48px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; font-family: inherit; cursor: pointer; }
+  button.cook-prev, button.cook-ingredients-toggle { background: none; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); color: var(--primary-text-color); }
+  button.cook-next { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); }
+  .cook-actions button:disabled { opacity: 0.45; cursor: default; }
+  .cook-ingredients { flex: 0 1 auto; overflow-y: auto; padding: 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(127, 127, 127, 0.08)); }
+  .cook-ingredients[hidden] { display: none; }
+  .cook-ingredients .ingredients { font-size: 1.05rem; }
+  .suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
+  .suggest-day { display: flex; gap: 10px; align-items: baseline; font-size: 0.88rem; }
+  .suggest-date { flex: none; min-width: 4.5em; color: var(--secondary-text-color); }
+  .suggest-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .suggest-title em { color: var(--secondary-text-color); }
+  button.suggest-apply { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .cook-backdrop, .cook-mode { transition: none; animation: none; } }
   button.busy { cursor: progress; pointer-events: none; }
   button.busy::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 6px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: recipe-box-spin 0.8s linear infinite; }
   button.busy:disabled { opacity: 0.75; }
@@ -4152,6 +4315,17 @@ class RecipeBoxListCard extends HTMLElement {
     this._planOffset = 0;
     /* Tab of the list that opened the detail; "Zurück" lands there again. */
     this._detailReturnTab = null;
+    /* Cooking mode: open state, current step and the ingredient sheet. */
+    this._cookOpen = false;
+    this._cookIndex = 0;
+    this._cookIngredients = false;
+    this._cookKeyHandler = null;
+    this._cookVisibility = null;
+    this._wakeLock = null;
+    this._wakeLockRequest = null;
+    /* Proposal of the meal plan service, pending until the second tap. */
+    this._suggested = null;
+    this._importingFile = false;
   }
 
   static getStubConfig() {
@@ -4963,6 +5137,19 @@ class RecipeBoxListCard extends HTMLElement {
         </div>`
       : "";
 
+    const fileImport = this._config.show_import
+      ? `<div class="data-section">
+          <h3>${tr("Aus Datei importieren", "Import from a file")}</h3>
+          <div class="tools">
+            <label class="import-file-label">${tr("Datei wählen", "Choose file")}<input class="recipe-file-input" type="file" accept=".json,.paprikarecipes,.pdf,application/json,application/pdf"${this._importingFile ? " disabled" : ""}></label>
+          </div>
+          <p class="tab-hint">${tr(
+            "JSON, Paprika-Sammlung (.paprikarecipes) oder PDF, bis 8 MB. Große Sammlungen lassen sich über den Service recipe_box.import_recipe_file mit path einlesen – die Datei muss dann im Home-Assistant-Konfigurationsordner liegen.",
+            "JSON, Paprika collection (.paprikarecipes) or PDF, up to 8 MB. Large collections can be read with the recipe_box.import_recipe_file service and path – the file then has to live in the Home Assistant configuration folder."
+          )}</p>
+        </div>`
+      : "";
+
     const tools = this._config.show_tools
       ? `<div class="data-section">
         <h3>${tr("Sicherung", "Backup")}</h3>
@@ -5016,9 +5203,13 @@ class RecipeBoxListCard extends HTMLElement {
     const dialog = deleteDialogHtml(
       this._confirmDelete ? this._deleteTitles(this._confirmDelete) : []
     );
+    const suggestDialog = suggestDialogHtml(
+      this._suggested,
+      weekDays(7, this._planOffset)
+    );
     const panels = {
       recipes: `${selection}${groupTabsHtml(groups, this._filter.group)}${filterBar}${body}`,
-      data: `<div class="data-panel">${importBar}${groupsManagerHtml(
+      data: `<div class="data-panel">${importBar}${fileImport}${groupsManagerHtml(
         groups,
         groupCounts(entries),
         this._pendingGroupDelete,
@@ -5047,7 +5238,7 @@ class RecipeBoxListCard extends HTMLElement {
           ${showTabs ? tabsHtml(tab) : ""}
           <div class="tab-panel" role="tabpanel">${panels[tab] || panels.recipes}</div>
         </div>
-      </ha-card>${dialog}${this._editDialogHtml()}${backupDialogHtml(this._backup)}`;
+      </ha-card>${dialog}${suggestDialog}${this._editDialogHtml()}${backupDialogHtml(this._backup)}`;
 
     if (this.shadowRoot.querySelector("ol.ocr-pages")) this._renderOcrPages();
     this.shadowRoot.querySelectorAll("button.tab").forEach((button) => {
@@ -5287,6 +5478,15 @@ class RecipeBoxListCard extends HTMLElement {
       });
     }
 
+    const recipeFile = this.shadowRoot.querySelector("input.recipe-file-input");
+    if (recipeFile) {
+      recipeFile.addEventListener("change", () => {
+        const chosen = recipeFile.files && recipeFile.files[0];
+        recipeFile.value = "";
+        if (chosen) this._importRecipeFile(chosen);
+      });
+    }
+
     /* The data tab keeps the "new recipe" form; while the edit dialog is
      * open its hidden form stays unbound. */
     if (!this._edit) this._bindManualForm(this.shadowRoot);
@@ -5370,6 +5570,11 @@ class RecipeBoxListCard extends HTMLElement {
     if (weekShopping) {
       bindBusyButton(weekShopping, () => this._weekShopping());
     }
+    const suggestWeek = this.shadowRoot.querySelector("button.suggest-week");
+    if (suggestWeek) {
+      bindBusyButton(suggestWeek, () => this._suggestWeek());
+    }
+    this._bindSuggestDialog();
 
     const stepWeek = (step) => {
       const next = stepPlanOffset(this._planOffset, step, planEntries);
@@ -6373,6 +6578,81 @@ class RecipeBoxListCard extends HTMLElement {
     }
   }
 
+  /* A JSON backup, a Paprika collection or a PDF straight from the phone.
+   * The card only reads the file; format detection, parsing and storage stay
+   * in the integration. */
+  async _importRecipeFile(file) {
+    if (!file || !this._hass || this._importingFile) return;
+    const maxBytes = 8 * 1024 * 1024;
+    const size = Number(file.size);
+    if (Number.isFinite(size) && size > maxBytes) {
+      notify(
+        this,
+        tr(
+          "Datei zu groß (höchstens 8 MB). Für größere Sammlungen den Service recipe_box.import_recipe_file mit path nutzen.",
+          "File too large (8 MB at most). Use the recipe_box.import_recipe_file service with path for larger collections."
+        )
+      );
+      return;
+    }
+    const name = String(file.name || "");
+    const isJson =
+      /\.json$/i.test(name) || String(file.type || "").includes("json");
+    this._importingFile = true;
+    try {
+      const raw = await readFileAs(file, isJson ? "text" : "base64");
+      const reply = await this._hass.callService(
+        "recipe_box",
+        "import_recipe_file",
+        {
+          content: isJson ? raw : base64FromDataUrl(raw),
+          encoding: isJson ? "text" : "base64",
+          filename: name,
+          groups: this._importGroups(),
+        },
+        undefined,
+        false,
+        true
+      );
+      const response = serviceResponse(reply) || {};
+      const imported = Number(response.imported) || 0;
+      const total = Number(response.total);
+      const errors = Array.isArray(response.errors)
+        ? response.errors.filter(Boolean)
+        : [];
+      const summary = tr(
+        `${imported} von ${
+          Number.isFinite(total) ? total : imported
+        } Rezept(en) aus der Datei importiert.`,
+        `${imported} of ${
+          Number.isFinite(total) ? total : imported
+        } recipe(s) imported from the file.`
+      );
+      notify(
+        this,
+        errors.length
+          ? `${summary} ${tr("Erster Fehler:", "First error:")} ${errors[0]}`
+          : summary
+      );
+    } catch (error) {
+      notify(
+        this,
+        tr(
+          `Datei-Import fehlgeschlagen: ${
+            (error && (error.message || error.code)) || "unbekannter Fehler"
+          }`,
+          `File import failed: ${
+            (error && (error.message || error.code)) || "unknown error"
+          }`
+        )
+      );
+    } finally {
+      this._importingFile = false;
+      this._signature = null;
+      this._render();
+    }
+  }
+
   async _importFile(file) {
     if (!file || !this._hass) return;
     try {
@@ -6447,10 +6727,9 @@ class RecipeBoxListCard extends HTMLElement {
   async _weekShopping() {
     if (!this._hass) return;
     const entries = this._recipes();
-    const visible = new Set(
-      weekDays(7, this._planOffset).map((day) => day.iso)
-    );
-    const targets = [];
+    const days = weekDays(7, this._planOffset);
+    const visible = new Set(days.map((day) => day.iso));
+    const planned = [];
     for (const item of mealPlanEntries(this._hass)) {
       if (!visible.has(String(item.date || ""))) continue;
       if (!item.source_url) continue;
@@ -6459,9 +6738,9 @@ class RecipeBoxListCard extends HTMLElement {
           String((state.attributes || {}).source_url || "") ===
           String(item.source_url || "")
       );
-      if (match) targets.push({ entityId: match.entityId, servings: item.servings });
+      if (match) planned.push(item);
     }
-    if (!targets.length) {
+    if (!planned.length) {
       notify(
         this,
         tr(
@@ -6473,17 +6752,25 @@ class RecipeBoxListCard extends HTMLElement {
     }
 
     try {
-      for (const target of targets) {
-        const params = { entity_id: target.entityId };
-        const servings = Number(target.servings);
-        if (Number.isFinite(servings) && servings > 0) params.servings = servings;
-        await this._hass.callService("recipe_box", "add_to_shopping_list", params);
-      }
+      /* The integration collects the visible week in one call; it keeps the
+       * servings of every day and merges the ingredients. An automation can
+       * use the same service without the card. */
+      const reply = await this._hass.callService(
+        "recipe_box",
+        "add_week_to_shopping_list",
+        { date: days[0].iso },
+        undefined,
+        false,
+        true
+      );
+      const response = serviceResponse(reply) || {};
+      const count = Number(response.count);
+      const added = Number.isFinite(count) ? count : planned.length;
       notify(
         this,
         tr(
-          `${targets.length} Rezept(e) aus dem Wochenplan auf die Einkaufsliste übernommen.`,
-          `${targets.length} recipe(s) from the meal plan added to the shopping list.`
+          `${added} Rezept(e) aus dem Wochenplan auf die Einkaufsliste übernommen.`,
+          `${added} recipe(s) from the meal plan added to the shopping list.`
         )
       );
     } catch (error) {
@@ -6495,6 +6782,268 @@ class RecipeBoxListCard extends HTMLElement {
         )
       );
     }
+  }
+
+  /* Asks the integration which recipes would fill the visible week. Nothing
+   * is written yet: the dialog lists the proposal and the second tap applies
+   * it, so a random pick never silently overwrites a plan. */
+  async _suggestWeek() {
+    if (!this._hass) return;
+    const days = weekDays(7, this._planOffset);
+    try {
+      const reply = await this._hass.callService(
+        "recipe_box",
+        "suggest_week_plan",
+        { start: days[0].iso, days: days.length },
+        undefined,
+        false,
+        true
+      );
+      const response = serviceResponse(reply) || {};
+      const plan = Array.isArray(response.plan) ? response.plan : [];
+      this._suggested = plan.length ? { plan } : null;
+      if (!plan.length) {
+        notify(
+          this,
+          tr(
+            "Keine freien Tage oder keine passenden Rezepte gefunden.",
+            "No empty days or no matching recipes found."
+          )
+        );
+      }
+      this._signature = null;
+      this._render();
+    } catch (error) {
+      notify(
+        this,
+        tr(
+          `Planvorschlag: ${(error && (error.message || error.code)) || "Fehler"}`,
+          `Week suggestion: ${(error && (error.message || error.code)) || "error"}`
+        )
+      );
+    }
+  }
+
+  async _applySuggestions() {
+    if (!this._hass) return;
+    const days = weekDays(7, this._planOffset);
+    try {
+      const reply = await this._hass.callService(
+        "recipe_box",
+        "suggest_week_plan",
+        { start: days[0].iso, days: days.length, apply: true },
+        undefined,
+        false,
+        true
+      );
+      const response = serviceResponse(reply) || {};
+      const count = Array.isArray(response.plan) ? response.plan.length : 0;
+      this._suggested = null;
+      notify(
+        this,
+        count
+          ? tr(
+              `${count} Tag(e) vorgeschlagen und übernommen.`,
+              `${count} day(s) suggested and applied.`
+            )
+          : tr(
+              "Keine freien Tage zum Füllen.",
+              "No empty days to fill."
+            )
+      );
+    } catch (error) {
+      notify(
+        this,
+        tr(
+          `Wochenplan: ${(error && (error.message || error.code)) || "Fehler"}`,
+          `Meal plan: ${(error && (error.message || error.code)) || "error"}`
+        )
+      );
+    } finally {
+      this._signature = null;
+      this._render();
+    }
+  }
+
+  _cancelSuggestions() {
+    if (!this._suggested) return;
+    this._suggested = null;
+    this._signature = null;
+    this._render();
+  }
+
+  _bindSuggestDialog() {
+    const dialog = this.shadowRoot.querySelector(".suggest-backdrop");
+    if (!dialog) return;
+    const cancel = dialog.querySelector("button.dialog-cancel");
+    if (cancel) bindBusyButton(cancel, () => this._cancelSuggestions());
+    const apply = dialog.querySelector("button.suggest-apply");
+    if (apply) bindBusyButton(apply, () => this._applySuggestions());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) this._cancelSuggestions();
+    });
+  }
+
+  /* Cooking mode: one step at a time on a full screen overlay. The screen
+   * stays awake where the browser supports it, arrow keys move between the
+   * steps and Escape leaves; the close button returns the focus to where the
+   * cook came from. */
+  _openCook() {
+    if (this._cookOpen) return;
+    this._cookOpen = true;
+    this._cookIndex = 0;
+    this._cookIngredients = false;
+    this._signature = null;
+    this._render();
+    this._addCookKeys();
+    this._setWakeLock(true);
+  }
+
+  _closeCook() {
+    if (!this._cookOpen) return;
+    this._cookOpen = false;
+    this._cookIndex = 0;
+    this._cookIngredients = false;
+    this._removeCookKeys();
+    this._setWakeLock(false);
+    this._signature = null;
+    this._render();
+    const open = this.shadowRoot.querySelector("button.cook-open");
+    if (open && typeof open.focus === "function") open.focus();
+  }
+
+  _cookStep(delta) {
+    if (!this._cookOpen) return;
+    const entry = this._selected
+      ? this._recipes().find((item) => item.entityId === this._selected)
+      : null;
+    const total = entry ? cookSteps(entry.state).length : 0;
+    if (!total) {
+      this._closeCook();
+      return;
+    }
+    const next = Math.max(0, Math.min(total - 1, this._cookIndex + delta));
+    if (delta > 0 && this._cookIndex === total - 1) {
+      this._closeCook();
+      return;
+    }
+    if (next === this._cookIndex) return;
+    this._cookIndex = next;
+    this._signature = null;
+    this._render();
+  }
+
+  _addCookKeys() {
+    if (typeof document === "undefined") return;
+    if (typeof document.addEventListener !== "function") return;
+    this._cookKeyHandler = (event) => {
+      if (!this._cookOpen) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this._closeCook();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        this._cookStep(1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        this._cookStep(-1);
+      }
+    };
+    document.addEventListener("keydown", this._cookKeyHandler);
+    this._cookVisibility = () => {
+      if (!this._cookOpen) return;
+      const state = String(document.visibilityState || "");
+      if (state === "visible") this._setWakeLock(true);
+    };
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", this._cookVisibility);
+    }
+  }
+
+  _removeCookKeys() {
+    if (typeof document === "undefined") return;
+    if (typeof document.removeEventListener === "function") {
+      if (this._cookKeyHandler) {
+        document.removeEventListener("keydown", this._cookKeyHandler);
+      }
+      if (this._cookVisibility) {
+        document.removeEventListener("visibilitychange", this._cookVisibility);
+      }
+    }
+    this._cookKeyHandler = null;
+    this._cookVisibility = null;
+  }
+
+  /* Safari and older browsers have no wake lock; a refused request must not
+   * break the cooking mode, so every failure is ignored. */
+  async _setWakeLock(on) {
+    const api =
+      typeof navigator !== "undefined" ? navigator.wakeLock : undefined;
+    try {
+      if (on) {
+        if (
+          this._wakeLock ||
+          this._wakeLockRequest ||
+          !api ||
+          typeof api.request !== "function"
+        ) {
+          return;
+        }
+        this._wakeLockRequest = api.request("screen");
+        const lock = await this._wakeLockRequest;
+        this._wakeLockRequest = null;
+        /* The cook closed while the browser answered: drop it right away. */
+        if (!this._cookOpen) {
+          if (lock && typeof lock.release === "function") await lock.release();
+          return;
+        }
+        this._wakeLock = lock;
+        if (
+          this._wakeLock &&
+          typeof this._wakeLock.addEventListener === "function"
+        ) {
+          this._wakeLock.addEventListener("release", () => {
+            this._wakeLock = null;
+          });
+        }
+      } else if (this._wakeLock) {
+        const lock = this._wakeLock;
+        this._wakeLock = null;
+        if (typeof lock.release === "function") await lock.release();
+      }
+    } catch (error) {
+      /* Wake lock is a convenience, not a requirement. */
+    }
+  }
+
+  _bindCookControls() {
+    const close = this.shadowRoot.querySelector("button.cook-close");
+    if (close) bindBusyButton(close, () => this._closeCook());
+    const prev = this.shadowRoot.querySelector("button.cook-prev");
+    if (prev) bindBusyButton(prev, () => this._cookStep(-1));
+    const next = this.shadowRoot.querySelector("button.cook-next");
+    if (next) bindBusyButton(next, () => this._cookStep(1));
+    const toggle = this.shadowRoot.querySelector(
+      "button.cook-ingredients-toggle"
+    );
+    if (toggle) {
+      bindBusyButton(toggle, () => {
+        this._cookIngredients = !this._cookIngredients;
+        this._signature = null;
+        this._render();
+      });
+    }
+    const backdrop = this.shadowRoot.querySelector(".cook-backdrop");
+    if (backdrop && typeof backdrop.addEventListener === "function") {
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) this._closeCook();
+      });
+    }
+  }
+
+  disconnectedCallback() {
+    this._removeCookKeys();
+    this._setWakeLock(false);
   }
 
   _renderDetail(entry) {
@@ -6519,12 +7068,23 @@ class RecipeBoxListCard extends HTMLElement {
           entityId: entry.entityId,
           hass: this._hass,
           canEdit: true,
+          cook: true,
           favorite: Boolean((entry.state.attributes || {}).favorite),
           groups: knownGroups(this._hass, this._recipes()),
         })}
       </ha-card>${deleteDialogHtml(
         this._confirmDelete ? this._deleteTitles(this._confirmDelete) : []
-      )      }${this._editDialogHtml()}`;
+      )}${this._editDialogHtml()}${
+        this._cookOpen
+          ? cookOverlayHtml(
+              entry.state,
+              session.checked,
+              servings,
+              this._cookIndex,
+              this._cookIngredients
+            )
+          : ""
+      }`;
 
     bindDetail(
       this.shadowRoot,
@@ -6563,6 +7123,10 @@ class RecipeBoxListCard extends HTMLElement {
     if (back) {
       bindBusyButton(back, () => this._backFromDetail());
     }
+
+    const cookOpen = this.shadowRoot.querySelector("button.cook-open");
+    if (cookOpen) bindBusyButton(cookOpen, () => this._openCook());
+    if (this._cookOpen) this._bindCookControls();
   }
 }
 
