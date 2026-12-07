@@ -216,12 +216,12 @@ has(
 hasNot(german, "repeat(auto-fit", "no day cards side by side");
 has(
   german,
-  'grid-template-areas: "day day clear" "thumb select select";',
+  'grid-template-areas: "day day clear" "thumb select open";',
   "phones put the photo beside the recipe field"
 );
 has(
   german,
-  'grid-template-areas: "day day" "thumb select";',
+  'grid-template-areas: "day day day" "thumb select open";',
   "wide cards put the photo beside the recipe field as well"
 );
 has(german, ".plan-row-picture .plan-select { min-height: 44px; }");
@@ -250,7 +250,7 @@ has(
 );
 
 // 12. Planned days show the recipe photo, a chef hat or an empty tile.
-has(german, 'class="plan-thumb" src="https://example.org/lasagne.jpg"');
+has(german, 'class="plan-image" src="https://example.org/lasagne.jpg"');
 assert.equal(count(german, 'class="plan-thumb'), 7, "every day keeps a tile");
 assert.equal(
   count(german, 'class="plan-thumb plan-thumb-placeholder plan-thumb-empty"'),

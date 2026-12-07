@@ -41,7 +41,8 @@ photo, groups, portions and tickable ingredients.*
   filter by tag or cooking time, and let “What to cook?” suggest a recipe
   (favourites first).
 - **Weekly meal plan** – seven days with next/previous week, “leftovers” and
-  “eating out” days, plus the shopping list for the visible week.
+  “eating out” days, plus the shopping list for the visible week. Tap a planned
+  day’s photo or arrow to open the recipe; the back arrow returns to the plan.
 - **Own recipes and photo scanner** – add family recipes without a link, read
   printed recipe cards with the built-in offline OCR or the AI set up in Home
   Assistant (handwriting included), and edit stored recipes later.
@@ -103,7 +104,7 @@ Einkaufsliste.
 - **Tabs bleiben stehen**: „Rezepte“, „Wochenplan“ und „Daten“ kleben beim Scrollen oben am Rand, solange die Karte sichtbar ist
 - **Foto-Scanner** für gedruckte Rezeptkarten: mehrere Seiten fotografieren, Text mit Tesseract direkt im Browser erkennen lassen und als Rezeptvorschlag im Formular prüfen – ohne KI-Dienst, ohne Internet, ohne Serverpakete; auf Wunsch liest stattdessen die in Home Assistant eingerichtete KI (z. B. Gemini) die Fotos und erkennt dann auch Handschrift; das erste Foto wird das Rezeptfoto
 - **Rezepte bearbeiten**: Titel, Portionen, Zutaten, Zubereitung, Tags und Foto eines gespeicherten Rezepts über **Bearbeiten** in der Detailansicht oder den Service `recipe_box.update_recipe` ändern
-- **Wochenplan** zum Blättern: sieben Tage ab heute, eine Woche vor und zurück, Rezeptbilder, Heute-Markierung, geplante Tage direkt an der Rezeptzeile, Reste-/Auswärts-Tage ohne Rezept und Einkauf für die sichtbare Woche
+- **Wochenplan** zum Blättern: sieben Tage ab heute, eine Woche vor und zurück, Rezeptbilder, Heute-Markierung, geplante Tage direkt an der Rezeptzeile, Reste-/Auswärts-Tage ohne Rezept und Einkauf für die sichtbare Woche; ein Tipp auf Foto oder Pfeil öffnet das geplante Rezept, **Zurück** landet wieder im Wochenplan
 - **Sicherung**: alle Rezepte und den Wochenplan per Speichern-Dialog als JSON sichern und wieder einlesen
 - **Mehr pro Rezept**: Nährwerte, Druckansicht, Schritt-Timer („25 Minuten“ antippen) und ein Aktualisieren-Button mit sichtbarem Fehlerstatus
 - **Button-Entität** „Zutaten auf die Liste“ je Rezept für Dashboard und Automationen
@@ -419,6 +420,9 @@ mit ‹ und › eine Woche vor und zurück (höchstens bis zum ältesten geplant
 und **Heute** zurück zur aktuellen Woche. Die Kopfzeile nennt den Zeitraum und
 wie viele der sieben Tage geplant sind. Jede Zeile zeigt das Foto des geplanten
 Rezepts; ohne Foto steht dort ein Platzhalter, leere Tage bleiben gestrichelt.
+Ein Tipp auf das Foto oder den Pfeil neben dem Auswahlfeld öffnet das geplante
+Rezept, und **Zurück** führt wieder in den Wochenplan. Tage mit **Reste** oder
+**Auswärts** haben nichts zu öffnen.
 Die sieben Tage stehen immer untereinander – auch auf breiten Bildschirmen, wo jede Zeile nur einen Rahmen bekommt.
 
 Im Auswahlfeld eines Tages stehen neben den Rezepten auch **Reste** und

@@ -2321,6 +2321,10 @@ const TAB_PREFIX = "recipe_box:tab:";
 const GROUP_PREFIX = "recipe_box:group:";
 
 const knownTab = (value) => TABS.some((tab) => tab.id === value);
+const tabLabel = (value) => {
+  const tab = TABS.find((entry) => entry.id === value);
+  return tab ? tab.label() : "";
+};
 
 const entityKey = (entities) => {
   const list = (Array.isArray(entities) ? entities : [])
@@ -2501,25 +2505,38 @@ const planHtml = (hass, entries, settings = {}, offset = 0) => {
         showImage && plannedEntry
           ? String((plannedEntry.state.attributes || {}).image_url || "")
           : "";
+      const openLabel = plannedEntry
+        ? tr(
+            `Rezept öffnen: ${recipeTitle(plannedEntry.state)}`,
+            `Open recipe: ${recipeTitle(plannedEntry.state)}`
+          )
+        : "";
+      const thumbInner = picture
+        ? `<img class="plan-image" src="${escapeHtml(
+            picture
+          )}" alt="" loading="lazy">`
+        : `<ha-icon icon="${
+            currentLabel
+              ? note
+                ? note.icon
+                : "mdi:note-text-outline"
+              : current
+                ? "mdi:chef-hat"
+                : "mdi:calendar-blank-outline"
+          }"></ha-icon>`;
       const thumb = !showImage
         ? ""
-        : picture
-          ? `<img class="plan-thumb" src="${escapeHtml(
-              picture
-            )}" alt="" loading="lazy">`
+        : plannedEntry
+          ? `<button class="plan-thumb plan-thumb-button" type="button" data-entity="${escapeHtml(
+              plannedEntry.entityId
+            )}" title="${escapeHtml(
+              openLabel
+            )}" aria-label="${escapeHtml(openLabel)}">${thumbInner}</button>`
           : `<span class="plan-thumb plan-thumb-placeholder${
               hasPlan ? "" : " plan-thumb-empty"
             }${
               currentLabel ? " plan-thumb-note" : ""
-            }" aria-hidden="true"><ha-icon icon="${
-              currentLabel
-                ? note
-                  ? note.icon
-                  : "mdi:note-text-outline"
-                : current
-                  ? "mdi:chef-hat"
-                  : "mdi:calendar-blank-outline"
-            }"></ha-icon></span>`;
+            }" aria-hidden="true">${thumbInner}</span>`;
       const options = entries
         .map(({ entityId, state }) => {
           const sourceUrl = String((state.attributes || {}).source_url || "");
@@ -2564,6 +2581,17 @@ const planHtml = (hass, entries, settings = {}, offset = 0) => {
         "Ohne Rezept",
         "Without a recipe"
       )}">${notes}${customNote}</optgroup></select>
+        ${
+          plannedEntry
+            ? `<button class="plan-open" type="button" data-entity="${escapeHtml(
+                plannedEntry.entityId
+              )}" title="${escapeHtml(
+                openLabel
+              )}" aria-label="${escapeHtml(
+                openLabel
+              )}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>`
+            : ""
+        }
         ${
           current
             ? `<button class="plan-clear" type="button" data-date="${day.iso}" title="${tr("Tag leeren", "Clear day")}" aria-label="${tr("Tag leeren", "Clear day")}">✕</button>`
@@ -3893,8 +3921,8 @@ const STYLES = `<style>
   button.plan-prune { background: none; border: none; color: var(--primary-color); font-family: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; padding: 4px; }
   .plan-row-note .plan-select { font-style: italic; }
   .plan-thumb-note { background: transparent; border: 1px dashed var(--primary-color); color: var(--primary-color); }
-  .plan-row { display: grid; align-items: center; gap: 4px 10px; padding: 6px 8px; border-radius: 10px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "day clear" "select select"; }
-  .plan-row-picture { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "day day clear" "thumb select select"; }
+  .plan-row { display: grid; align-items: center; gap: 4px 10px; padding: 6px 8px; border-radius: 10px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "day clear" "select open"; }
+  .plan-row-picture { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "day day clear" "thumb select open"; }
   .plan-thumb { grid-area: thumb; display: block; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
   .plan-row-picture .plan-select { min-height: 44px; }
   .plan-thumb-placeholder { display: flex; align-items: center; justify-content: center; background: var(--secondary-background-color, rgba(127, 127, 127, 0.15)); color: var(--secondary-text-color); --mdc-icon-size: 22px; }
@@ -3909,11 +3937,17 @@ const STYLES = `<style>
   .plan-select-empty:hover { border-color: var(--primary-color); color: var(--primary-text-color); }
   button.plan-clear { grid-area: clear; min-width: 36px; min-height: 36px; border-radius: 8px; background: none; border: none; color: var(--secondary-text-color); cursor: pointer; font-size: 0.9rem; padding: 4px 6px; }
   button.plan-clear:hover { background: var(--secondary-background-color, rgba(127, 127, 127, 0.12)); color: var(--primary-text-color); }
+  button.plan-open { grid-area: open; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: none; border-radius: 10px; background: var(--secondary-background-color, rgba(127, 127, 127, 0.12)); color: var(--primary-color); cursor: pointer; --mdc-icon-size: 24px; }
+  button.plan-open:hover { background: var(--primary-color); color: var(--primary-background-color); }
+  button.plan-open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  button.plan-thumb-button { padding: 0; border: none; overflow: hidden; background: var(--secondary-background-color, rgba(127, 127, 127, 0.12)); cursor: pointer; }
+  button.plan-thumb-button .plan-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+  button.plan-thumb-button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   @media (min-width: 700px) {
     /* The seven days stay stacked, also on wide screens. */
     .plan-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .plan-row { position: relative; align-items: stretch; gap: 8px; padding: 12px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25)); grid-template-columns: minmax(0, 1fr); grid-template-areas: "day" "select"; }
-    .plan-row-picture { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: "day day" "thumb select"; align-items: center; }
+    .plan-row { position: relative; align-items: stretch; gap: 8px; padding: 12px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25)); grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "day day" "select open"; }
+    .plan-row-picture { grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-areas: "day day day" "thumb select open"; align-items: center; }
     .plan-thumb { width: 56px; height: 56px; }
     .plan-row-picture .plan-select { min-height: 56px; }
     .plan-row-today { border-color: var(--primary-color); box-shadow: none; }
@@ -3929,6 +3963,7 @@ const STYLES = `<style>
     .servings, .shopping-row, .filter-bar, .tools, .import-bar, .import-group-row, .tabs, .group-tabs, .groups-manager, .footer button, .list-bar, button.delete, button.plan-add, .day-strip, .groups-editor, .selection-bar, .dialog-backdrop { display: none !important; }
     ha-card { box-shadow: none; }
     .content { padding: 0; gap: 8px; }
+    button.plan-open, button.plan-thumb-button { display: none !important; }
     .recipe-image { max-height: 180px; }
     .chips .chip, .tag { border: 1px solid #999; }
     a.source { display: none; }
@@ -4096,6 +4131,8 @@ class RecipeBoxListCard extends HTMLElement {
     this._restoreFocus = false;
     this._planPicker = null;
     this._planOffset = 0;
+    /* Tab of the list that opened the detail; "Zurück" lands there again. */
+    this._detailReturnTab = null;
   }
 
   static getStubConfig() {
@@ -4180,6 +4217,8 @@ class RecipeBoxListCard extends HTMLElement {
     if (tab === this._tab && selected === this._selected) return;
     this._tab = tab;
     this._selected = selected;
+    /* A URL step ends the detail; the next open picks its own origin. */
+    this._detailReturnTab = null;
     this._signature = null;
     if (this._config) this._render();
   }
@@ -4187,6 +4226,32 @@ class RecipeBoxListCard extends HTMLElement {
   _viewChanged(view) {
     const navigate = this._config && this._config.navigate;
     if (typeof navigate === "function") navigate(view);
+  }
+
+  /* Opens the detail view and remembers the tab it was opened from, so the
+   * back arrow returns to the meal plan instead of the recipe list. */
+  _openRecipe(entityId, fromTab) {
+    if (!entityId) return;
+    this._planPicker = null;
+    this._detailReturnTab = knownTab(fromTab) ? fromTab : "recipes";
+    this._selected = entityId;
+    this._signature = null;
+    this._rememberTab("recipes");
+    this._render();
+    this._viewChanged({ tab: "recipes", selected: entityId });
+  }
+
+  _backFromDetail() {
+    const returnTab = knownTab(this._detailReturnTab)
+      ? this._detailReturnTab
+      : "recipes";
+    this._detailReturnTab = null;
+    this._selected = null;
+    this._rememberTab(returnTab);
+    this._signature = null;
+    this._render();
+    const goBack = this._config && this._config.goBack;
+    if (typeof goBack === "function") goBack();
   }
 
   _groupExists(group, entries) {
@@ -4960,10 +5025,7 @@ class RecipeBoxListCard extends HTMLElement {
           this._toggleSelection(entityId);
           return;
         }
-        this._selected = entityId;
-        this._signature = null;
-        this._render();
-        this._viewChanged({ tab: this._tab, selected: entityId });
+        this._openRecipe(entityId, "recipes");
       });
       button.addEventListener("pointerdown", (event) => {
         if (event.button && event.button !== 0) return;
@@ -5250,6 +5312,14 @@ class RecipeBoxListCard extends HTMLElement {
         this._plan(button.getAttribute("data-date"), "")
       );
     });
+    this.shadowRoot
+      .querySelectorAll("button.plan-open, button.plan-thumb-button")
+      .forEach((button) => {
+        bindBusyButton(button, (event) => {
+          event.stopPropagation();
+          this._openRecipe(button.getAttribute("data-entity"), "plan");
+        });
+      });
     const weekShopping = this.shadowRoot.querySelector("button.week-shopping");
     if (weekShopping) {
       bindBusyButton(weekShopping, () => this._weekShopping());
@@ -6385,11 +6455,17 @@ class RecipeBoxListCard extends HTMLElement {
     const session = this._session(entry.entityId);
     const baseServings = Number((entry.state.attributes || {}).servings);
     const servings = session.servings || baseServings;
+    /* The arrow names the tab it goes back to. */
+    const backTab =
+      this._detailReturnTab && this._detailReturnTab !== "recipes"
+        ? this._detailReturnTab
+        : null;
+    const backLabel = backTab ? tabLabel(backTab) : this._title();
 
     this.shadowRoot.innerHTML = `${STYLES}
       <ha-card>
         <div class="list-bar">
-          <button class="back" type="button">← ${escapeHtml(this._title())}</button>
+          <button class="back" type="button">← ${escapeHtml(backLabel)}</button>
           <span class="list-bar-title">${escapeHtml(recipeTitle(entry.state))}</span>
           ${this._config.show_delete ? deleteButtonHtml(entry.entityId, false) : ""}
         </div>
@@ -6439,14 +6515,7 @@ class RecipeBoxListCard extends HTMLElement {
 
     const back = this.shadowRoot.querySelector("button.back");
     if (back) {
-      bindBusyButton(back, () => {
-        this._selected = null;
-        this._rememberTab("recipes");
-        this._signature = null;
-        this._render();
-        const goBack = this._config && this._config.goBack;
-        if (typeof goBack === "function") goBack();
-      });
+      bindBusyButton(back, () => this._backFromDetail());
     }
   }
 }
