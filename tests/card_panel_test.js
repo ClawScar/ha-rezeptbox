@@ -144,8 +144,9 @@ const freshPanel = () => {
   return { panel, card: createdCards[createdCards.length - 1] };
 };
 
-// 1. Tabs map to URLs; the recipe tab has no suffix.
-assert.equal(VIEW.viewPath("/rezeptbox", { tab: "recipes" }), "/rezeptbox");
+// 1. Every tab maps to its own URL; the bare page is the entry state.
+assert.equal(VIEW.viewPath("/rezeptbox", { tab: "recipes" }), "/rezeptbox/recipes");
+assert.equal(VIEW.viewPath("/rezeptbox", { tab: "" }), "/rezeptbox");
 assert.equal(VIEW.viewPath("/rezeptbox", { tab: "plan" }), "/rezeptbox/plan");
 assert.equal(VIEW.viewPath("/rezeptbox", { tab: "data" }), "/rezeptbox/data");
 assert.equal(VIEW.viewPath("/rezeptbox/", { tab: "data" }), "/rezeptbox/data");
@@ -195,10 +196,10 @@ assert.equal(toggle.composed, true);
 // 6. The card is configured to report navigation back to the panel.
 const second = freshPanel();
 assert.equal(second.card.name, "recipe-box-list");
-assert.equal(
-  second.card.views.length,
-  0,
-  "the bare page leaves the start tab to the card"
+same(
+  second.card.views[0],
+  { tab: "", selected: null },
+  "the bare page asks the card for its entry tab"
 );
 assert.equal(typeof second.card.config.navigate, "function");
 assert.equal(typeof second.card.config.goBack, "function");
@@ -242,7 +243,7 @@ assert.equal(historyCalls[historyCalls.length - 1].type, "back");
 context.window.history.state = null;
 second.card.config.goBack();
 assert.equal(historyCalls[historyCalls.length - 1].type, "replace");
-assert.equal(historyCalls[historyCalls.length - 1].url, "/rezeptbox");
+assert.equal(historyCalls[historyCalls.length - 1].url, "/rezeptbox/recipes");
 
 // 12. The card applies a view and re-renders only when something changed.
 const list = Object.create(RecipeBoxListCard.prototype);
@@ -363,4 +364,35 @@ assert.equal(phone.panel._toolbar.hidden, true, "hidden next to a docked sidebar
 phone.panel.hass = { states: {}, dockedSidebar: "always_hidden" };
 assert.equal(phone.panel._toolbar.hidden, false, "always_hidden needs the bar");
 
-console.log("card_panel_test: 15 checks passed");
+// 16. A tab switch is a history step, and the bare page restores the entry
+// tab instead of keeping the last tapped one.
+historyCalls.length = 0;
+context.window.location.pathname = "/rezeptbox/plan";
+context.window.history.state = null;
+const trail = freshPanel();
+same(
+  trail.card.views[0],
+  { tab: "", selected: null },
+  "the entry page carries no tab"
+);
+trail.card.config.navigate({ tab: "recipes", selected: null });
+const toRecipes = historyCalls[historyCalls.length - 1];
+assert.equal(toRecipes.type, "push", "switching to the list is a history step");
+assert.equal(toRecipes.url, "/rezeptbox/recipes");
+assert.equal(toRecipes.state.from, "/rezeptbox/plan");
+context.window.location.pathname = "/rezeptbox/recipes";
+trail.card.config.navigate({ tab: "plan", selected: null });
+const toPlan = historyCalls[historyCalls.length - 1];
+assert.equal(toPlan.type, "push");
+assert.equal(toPlan.url, "/rezeptbox/plan");
+assert.equal(toPlan.state.from, "/rezeptbox/recipes");
+/* Back on the bare page the card restores the tab it opened with. */
+trail.panel.route = { path: "" };
+assert.equal(
+  trail.card.views.length,
+  2,
+  "the panel hands the entry view to the card again"
+);
+same(trail.card.views[1], { tab: "", selected: null });
+
+console.log("card_panel_test: 16 checks passed");

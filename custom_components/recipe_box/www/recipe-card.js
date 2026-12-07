@@ -2393,11 +2393,13 @@ const viewFromPath = (path) => {
 
 const viewPath = (base, view) => {
   const root = `/${String(base || "").replace(/^\/+|\/+$/g, "")}`;
-  const tab = view && VIEW_TABS.has(view.tab) ? view.tab : "recipes";
   if (view && view.selected) {
     return `${root}/recipe/${encodeURIComponent(view.selected)}`;
   }
-  return tab === "recipes" ? root : `${root}/${tab}`;
+  /* Every tab has its own path, so switching tabs is a history step. The
+   * bare page only stands for the start tab the app opened with. */
+  if (view && VIEW_TABS.has(view.tab)) return `${root}/${view.tab}`;
+  return root;
 };
 
 /* The chosen group is remembered per card as well; "" is the "Alle" tab. */
@@ -4143,6 +4145,8 @@ class RecipeBoxListCard extends HTMLElement {
     this._tab = "recipes";
     /* True until a stored tab, a URL view or the first state decides. */
     this._tabAuto = true;
+    /* Tab the app opened with; the bare URL restores it. */
+    this._startTab = null;
     this._restoreFocus = false;
     this._planPicker = null;
     this._planOffset = 0;
@@ -4172,6 +4176,7 @@ class RecipeBoxListCard extends HTMLElement {
     const stored = readTab(entities, "");
     this._tab = stored || "recipes";
     this._tabAuto = !stored;
+    this._startTab = stored || null;
     this._filter.group = readGroup(entities);
     this._render();
   }
@@ -4186,10 +4191,13 @@ class RecipeBoxListCard extends HTMLElement {
     if (this._tabAuto) {
       this._tabAuto = false;
       const startTab = weekHasPlan(hass) ? "plan" : "recipes";
+      this._startTab = startTab;
       if (startTab !== this._tab) {
         this._tab = startTab;
         this._signature = null;
       }
+    } else if (!this._startTab) {
+      this._startTab = this._tab;
     }
 
     const recipes = this._recipes();
@@ -4241,7 +4249,14 @@ class RecipeBoxListCard extends HTMLElement {
 
   /* The sidebar panel owns tab and selection through the URL. */
   applyView(view) {
-    const tab = knownTab(view && view.tab) ? view.tab : "recipes";
+    /* Without a tab in the URL the page is the entry state: back lands on
+     * the tab the app opened with, not on the last one that was tapped. */
+    const tab =
+      knownTab(view && view.tab)
+        ? view.tab
+        : knownTab(this._startTab)
+          ? this._startTab
+          : "recipes";
     const selected = view && view.selected ? String(view.selected) : null;
     /* A URL view is explicit and outranks the automatic start tab. */
     this._tabAuto = false;
@@ -6670,10 +6685,8 @@ class RecipeBoxPanel extends HTMLElement {
   }
 
   _applyView() {
-    /* The bare page has no tab in the URL: the card picks its own start. */
-    if (this._card && this._view && this._view.tab) {
-      this._card.applyView(this._view);
-    }
+    /* The bare page carries no tab: the card restores its start tab. */
+    if (this._card && this._view) this._card.applyView(this._view);
   }
 
   _navigate(view, options) {
@@ -6713,7 +6726,11 @@ class RecipeBoxPanel extends HTMLElement {
       window.history.back();
       return;
     }
-    this._navigate({ tab: "recipes", selected: null }, { replace: true });
+    /* No history of its own: keep the tab the card just returned to. */
+    const tab = knownTab(this._card && this._card._tab)
+      ? this._card._tab
+      : "recipes";
+    this._navigate({ tab, selected: null }, { replace: true });
   }
 
   set hass(hass) {

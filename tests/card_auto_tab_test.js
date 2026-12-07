@@ -182,7 +182,27 @@ tapped._rememberTab("plan");
 assert.equal(tapped._tabAuto, false);
 assert.equal(tapped._tab, "plan");
 
-// 9. The bare page has no tab; an unknown path still means the list.
+// 9. The bare page restores the entry tab, not the last tapped one.
+storage.clear();
+const entry = makeCard();
+entry.hass = hassFor([recipe(todayIso)]);
+assert.equal(entry._startTab, "plan");
+entry.applyView({ tab: "recipes", selected: null });
+assert.equal(entry._tab, "recipes");
+entry.applyView({ tab: "", selected: null });
+assert.equal(entry._tab, "plan", "back on the bare page lands on the entry tab");
+
+// 10. A stored start tab is restored as well.
+storage.clear();
+writeTab(null, "recipes");
+const storedEntry = makeCard();
+storedEntry.hass = hassFor([recipe(todayIso)]);
+assert.equal(storedEntry._startTab, "recipes");
+storedEntry.applyView({ tab: "plan", selected: null });
+storedEntry.applyView({ tab: "", selected: null });
+assert.equal(storedEntry._tab, "recipes");
+
+// 11. The bare page has no tab; an unknown path still means the list.
 assert.equal(JSON.stringify(viewFromPath("")), JSON.stringify({ tab: "", selected: null }));
 assert.equal(
   JSON.stringify(viewFromPath("/")),
@@ -193,4 +213,4 @@ assert.equal(viewFromPath("/recipe/sensor.lasagne").tab, "recipes");
 assert.equal(viewFromPath("/unbekannt").tab, "recipes");
 assert.equal(viewPath("/rezeptbox", { tab: "" }), "/rezeptbox");
 
-console.log("card_auto_tab_test: 9 checks passed");
+console.log("card_auto_tab_test: 11 checks passed");

@@ -224,10 +224,12 @@ Auf dem Handy (und wenn die Seitenleiste dauerhaft versteckt ist) steht oben die
 Kopfzeile **Rezeptbox** mit dem Menü-Knopf, der die
 Home-Assistant-Seitenleiste öffnet – am Desktop übernimmt das die App selbst.
 Tab und geöffnetes Rezept stehen in der
-Adresse (`/rezeptbox/plan`, `/rezeptbox/recipe/sensor.lasagne`): Die
-Zurück-Taste des Handys geht dadurch erst einen Schritt in der Rezeptbox zurück
-und verlässt die Seite erst danach. Ein Lesezeichen auf einen dieser Pfade
-öffnet direkt den passenden Tab oder das Rezept.
+Adresse (`/rezeptbox/recipes`, `/rezeptbox/plan`,
+`/rezeptbox/recipe/sensor.lasagne`). Jeder Tabwechsel ist ein eigener
+Verlaufsschritt, und die nackte Adresse `/rezeptbox` steht für den
+Einstiegs-Tab: Die Zurück-Taste des Handys landet dort wieder und verlässt die
+Seite erst danach. Ein Lesezeichen auf einen dieser Pfade öffnet direkt den
+passenden Tab oder das Rezept.
 
 Die Karten bleiben trotzdem verfügbar, wenn du die Liste in ein bestehendes
 Dashboard einbauen willst.
