@@ -3970,8 +3970,9 @@ const STYLES = `<style>
   .import-file-label { display: inline-flex; }
   .import-file { display: none; }
   .manual, .plan { display: flex; flex-direction: column; gap: 6px; }
-  /* The tabs stay at the top while the recipes scroll past. */
-  .tabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25)); background: var(--ha-card-background, var(--card-background-color, var(--primary-background-color, #fff))); }
+  /* The tabs stay below the Home Assistant header while the recipes scroll
+   * past; top: 0 put them underneath the menu bar. */
+  .tabs { position: sticky; top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px)); z-index: 6; display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25)); background: var(--ha-card-background, var(--card-background-color, var(--primary-background-color, #fff))); }
   button.tab { flex: 0 0 auto; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 12px; font-size: 0.85rem; color: var(--secondary-text-color); cursor: pointer; white-space: nowrap; }
   button.tab:hover { color: var(--primary-text-color); }
   button.tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); font-weight: 600; }
