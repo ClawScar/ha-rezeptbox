@@ -3426,16 +3426,6 @@ const deleteButtonHtml = (entityId, pending) => `<button class="delete${pending 
 
 /* The frontend wraps a service response as { context, response }; some
  * versions handed back the payload itself. Accept both shapes. */
-/* File reading for the import: the picker only accepts JSON, which travels as
- * text; parsing and storage stay in the integration. */
-const readFileAs = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error || new Error("read failed"));
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.readAsText(file);
-  });
-
 const serviceResponse = (reply) =>
   reply && typeof reply === "object" && reply.context && "response" in reply
     ? reply.response
@@ -4322,7 +4312,6 @@ class RecipeBoxListCard extends HTMLElement {
     this._wakeLockRequest = null;
     /* Proposal of the meal plan service, pending until the second tap. */
     this._suggested = null;
-    this._importingFile = false;
   }
 
   static getStubConfig() {
@@ -5134,19 +5123,6 @@ class RecipeBoxListCard extends HTMLElement {
         </div>`
       : "";
 
-    const fileImport = this._config.show_import
-      ? `<div class="data-section">
-          <h3>${tr("Aus Datei importieren", "Import from a file")}</h3>
-          <div class="tools">
-            <label class="import-file-label">${tr("Datei wählen", "Choose file")}<input class="recipe-file-input" type="file" accept=".json,application/json"${this._importingFile ? " disabled" : ""}></label>
-          </div>
-          <p class="tab-hint">${tr(
-            "JSON, bis 8 MB. Große Sammlungen lassen sich über den Service recipe_box.import_recipe_file mit path einlesen – die Datei muss dann im Home-Assistant-Konfigurationsordner liegen.",
-            "JSON, up to 8 MB. Large collections can be read with the recipe_box.import_recipe_file service and path – the file then has to live in the Home Assistant configuration folder."
-          )}</p>
-        </div>`
-      : "";
-
     const tools = this._config.show_tools
       ? `<div class="data-section">
         <h3>${tr("Sicherung", "Backup")}</h3>
@@ -5206,7 +5182,7 @@ class RecipeBoxListCard extends HTMLElement {
     );
     const panels = {
       recipes: `${selection}${groupTabsHtml(groups, this._filter.group)}${filterBar}${body}`,
-      data: `<div class="data-panel">${importBar}${fileImport}${groupsManagerHtml(
+      data: `<div class="data-panel">${importBar}${groupsManagerHtml(
         groups,
         groupCounts(entries),
         this._pendingGroupDelete,
@@ -5475,14 +5451,6 @@ class RecipeBoxListCard extends HTMLElement {
       });
     }
 
-    const recipeFile = this.shadowRoot.querySelector("input.recipe-file-input");
-    if (recipeFile) {
-      recipeFile.addEventListener("change", () => {
-        const chosen = recipeFile.files && recipeFile.files[0];
-        recipeFile.value = "";
-        if (chosen) this._importRecipeFile(chosen);
-      });
-    }
 
     /* The data tab keeps the "new recipe" form; while the edit dialog is
      * open its hidden form stays unbound. */
@@ -6572,78 +6540,6 @@ class RecipeBoxListCard extends HTMLElement {
           `Sharing the backup failed: ${errorText(error)}`
         )
       );
-    }
-  }
-
-  /* A JSON backup straight from the phone. The card only reads the file;
-   * format detection, parsing and storage stay in the integration. */
-  async _importRecipeFile(file) {
-    if (!file || !this._hass || this._importingFile) return;
-    const maxBytes = 8 * 1024 * 1024;
-    const size = Number(file.size);
-    if (Number.isFinite(size) && size > maxBytes) {
-      notify(
-        this,
-        tr(
-          "Datei zu groß (höchstens 8 MB). Für größere Sammlungen den Service recipe_box.import_recipe_file mit path nutzen.",
-          "File too large (8 MB at most). Use the recipe_box.import_recipe_file service with path for larger collections."
-        )
-      );
-      return;
-    }
-    const name = String(file.name || "");
-    this._importingFile = true;
-    try {
-      const raw = await readFileAs(file);
-      const reply = await this._hass.callService(
-        "recipe_box",
-        "import_recipe_file",
-        {
-          content: raw,
-          encoding: "text",
-          filename: name,
-          groups: this._importGroups(),
-        },
-        undefined,
-        false,
-        true
-      );
-      const response = serviceResponse(reply) || {};
-      const imported = Number(response.imported) || 0;
-      const total = Number(response.total);
-      const errors = Array.isArray(response.errors)
-        ? response.errors.filter(Boolean)
-        : [];
-      const summary = tr(
-        `${imported} von ${
-          Number.isFinite(total) ? total : imported
-        } Rezept(en) aus der Datei importiert.`,
-        `${imported} of ${
-          Number.isFinite(total) ? total : imported
-        } recipe(s) imported from the file.`
-      );
-      notify(
-        this,
-        errors.length
-          ? `${summary} ${tr("Erster Fehler:", "First error:")} ${errors[0]}`
-          : summary
-      );
-    } catch (error) {
-      notify(
-        this,
-        tr(
-          `Datei-Import fehlgeschlagen: ${
-            (error && (error.message || error.code)) || "unbekannter Fehler"
-          }`,
-          `File import failed: ${
-            (error && (error.message || error.code)) || "unknown error"
-          }`
-        )
-      );
-    } finally {
-      this._importingFile = false;
-      this._signature = null;
-      this._render();
     }
   }
 

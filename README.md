@@ -118,7 +118,7 @@ Einkaufsliste.
 - **Wochenplan als Kalender**: die Entität `calendar.rezeptbox_wochenplan` zeigt jeden geplanten Tag als Ganztages-Termin im Home-Assistant-Kalender, auf Dashboards und in Automationen; **Reste** und **Auswärts** erscheinen als Titel ohne Rezept
 - **Heute-Sensor**: `sensor.rezeptbox_heute` trägt das heutige Gericht im Zustand und heute wie morgen als Attribute – für Template-Karten, Ansagen und Automationen
 - **Kochmodus**: **Kochen** in der Detailansicht öffnet die Zubereitung im Vollbild, ein Schritt groß, mit Zurück/Weiter, Pfeiltasten, Fortschritt, Zutaten-Spickzettel und Bildschirm-an (Wake Lock), damit das Display in der Küche nicht sperrt
-- **Import aus anderen Sammlungen**: Mealie, Nextcloud Cookbook oder eine Rezeptbox-Sicherung – entweder als JSON-Datei in der Karte (bis 8 MB) oder per Service mit einem Pfad im Konfigurationsordner
+- **Import aus anderen Sammlungen**: Mealie, Nextcloud Cookbook oder eine Rezeptbox-Sicherung – per Service mit einem Pfad im Konfigurationsordner
 - **Assist**: „Was koche ich heute?“, „Was steht morgen auf dem Plan?“, „Setz Lasagne auf den Plan“, „Woche auf die Einkaufsliste“ – deutsche und englische Sätze, die den Plan lesen und schreiben
 - **Sicherung**: alle Rezepte und den Wochenplan per Speichern-Dialog als JSON sichern und wieder einlesen
 - **Mehr pro Rezept**: Nährwerte, Druckansicht, Schritt-Timer („25 Minuten“ antippen) und ein Aktualisieren-Button mit sichtbarem Fehlerstatus
@@ -796,9 +796,9 @@ und übernimmt ihn nach **Übernehmen**.
 Liest eine fremde Sammlung ein: Mealie, Nextcloud Cookbook oder eine
 Rezeptbox-Sicherung. Rezepte ohne Quelle bekommen einen internen Schlüssel,
 Duplikate und defekte Einträge landen unter `errors`, ohne den Import
-abzubrechen. Antwortet mit `imported`, `failed`, `total`, `format` und `errors`.
-Die Karte bietet denselben Import als JSON-Dateiauswahl im Tab **Daten** an (bis
-8 MB); größere Sammlungen laufen über `path`.
+abzubrechen. Antwortet mit `imported`, `failed`, `total`, `format` und `errors`. Der Service
+ist der Weg für Sammlungen aus anderen Apps; die Datei liegt dafür im
+Home-Assistant-Konfigurationsordner.
 
 ### `recipe_box.answer`
 
