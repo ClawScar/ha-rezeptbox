@@ -49,8 +49,8 @@ photo, groups, portions and tickable ingredients.*
   a “today” sensor for dashboards, automations and Assist, and **Suggest a
   week** fills the open days with favourites.
 - **Cooking mode, file import and Assist** – a full-screen step view keeps the
-  screen awake in the kitchen; collections from Paprika, Mealie, Nextcloud
-  Cookbook and text PDFs import in one go; German and English Assist sentences
+  screen awake in the kitchen; collections from Mealie and Nextcloud Cookbook
+  import in one go; German and English Assist sentences
   answer “what am I cooking today?”.
 - **Own recipes and photo scanner** – add family recipes without a link, read
   printed recipe cards with the built-in offline OCR or the AI set up in Home
@@ -118,7 +118,7 @@ Einkaufsliste.
 - **Wochenplan als Kalender**: die Entität `calendar.rezeptbox_wochenplan` zeigt jeden geplanten Tag als Ganztages-Termin im Home-Assistant-Kalender, auf Dashboards und in Automationen; **Reste** und **Auswärts** erscheinen als Titel ohne Rezept
 - **Heute-Sensor**: `sensor.rezeptbox_heute` trägt das heutige Gericht im Zustand und heute wie morgen als Attribute – für Template-Karten, Ansagen und Automationen
 - **Kochmodus**: **Kochen** in der Detailansicht öffnet die Zubereitung im Vollbild, ein Schritt groß, mit Zurück/Weiter, Pfeiltasten, Fortschritt, Zutaten-Spickzettel und Bildschirm-an (Wake Lock), damit das Display in der Küche nicht sperrt
-- **Import aus anderen Sammlungen**: Paprika (`.paprikarecipes`), Mealie, Nextcloud Cookbook, eine Rezeptbox-Sicherung und PDFs mit Text – entweder als Datei in der Karte (bis 8 MB) oder per Service mit einem Pfad im Konfigurationsordner. Für PDFs steht `pypdf` als gepinnte Anforderung im Manifest und wird von Home Assistant beim Einrichten mitinstalliert; hat ein PDF keine Textebene, verweist die Meldung auf den Foto-Scanner
+- **Import aus anderen Sammlungen**: Mealie, Nextcloud Cookbook oder eine Rezeptbox-Sicherung – entweder als JSON-Datei in der Karte (bis 8 MB) oder per Service mit einem Pfad im Konfigurationsordner
 - **Assist**: „Was koche ich heute?“, „Was steht morgen auf dem Plan?“, „Setz Lasagne auf den Plan“, „Woche auf die Einkaufsliste“ – deutsche und englische Sätze, die den Plan lesen und schreiben
 - **Sicherung**: alle Rezepte und den Wochenplan per Speichern-Dialog als JSON sichern und wieder einlesen
 - **Mehr pro Rezept**: Nährwerte, Druckansicht, Schritt-Timer („25 Minuten“ antippen) und ein Aktualisieren-Button mit sichtbarem Fehlerstatus
@@ -786,22 +786,19 @@ und übernimmt ihn nach **Übernehmen**.
 
 | Feld | Pflicht | Beschreibung |
 | --- | --- | --- |
-| `path` | eins von beiden | Datei im Home-Assistant-Konfigurationsordner, z. B. `rezepte.paprikarecipes` |
+| `path` | eins von beiden | Datei im Home-Assistant-Konfigurationsordner, z. B. `mealie-export.json` |
 | `content` | eins von beiden | Dateiinhalt direkt (Text oder Base64) |
 | `encoding` | nein | `text` (Standard) oder `base64` |
 | `filename` | nein | Dateiname, hilft bei der Formaterkennung |
-| `format` | nein | `auto` (Standard), `paprika`, `mealie`, `nextcloud`, `recipe_box` oder `pdf` |
+| `format` | nein | `auto` (Standard), `mealie`, `nextcloud` oder `recipe_box` |
 | `groups` | nein | Gruppen, in die alle importierten Rezepte einsortiert werden |
 
-Liest eine fremde Sammlung ein: Paprika-Export, Mealie, Nextcloud Cookbook,
-eine Rezeptbox-Sicherung oder ein PDF mit Textebene. Das dafür nötige Paket
-`pypdf` steht gepinnt in `manifest.json` und wird von Home Assistant beim
-Einrichten der Integration installiert; hat ein PDF keine Textebene, verweist
-die Meldung auf den Foto-Scanner der Karte. Rezepte ohne Quelle bekommen einen internen
-Schlüssel, Duplikate und defekte Einträge landen unter `errors`, ohne den Import
+Liest eine fremde Sammlung ein: Mealie, Nextcloud Cookbook oder eine
+Rezeptbox-Sicherung. Rezepte ohne Quelle bekommen einen internen Schlüssel,
+Duplikate und defekte Einträge landen unter `errors`, ohne den Import
 abzubrechen. Antwortet mit `imported`, `failed`, `total`, `format` und `errors`.
-Die Karte bietet denselben Import als Dateiauswahl im Tab **Daten** an (bis 8 MB);
-größere Sammlungen laufen über `path`.
+Die Karte bietet denselben Import als JSON-Dateiauswahl im Tab **Daten** an (bis
+8 MB); größere Sammlungen laufen über `path`.
 
 ### `recipe_box.answer`
 
@@ -854,10 +851,6 @@ Häufige Meldungen:
   Rechenzentrums-IPs; aus dem Heimnetz funktioniert der Abruf meist.
 - Die Karte erscheint nicht – Ressource wie oben beschrieben manuell
   hinzufügen und den Browser-Cache leeren.
-- `pypdf` lässt sich nicht installieren – ohne Internetzugang kann Home
-  Assistant die Anforderung aus `manifest.json` nicht nachladen und bricht die
-  Einrichtung ab. Nach einer Verbindung oder mit vorinstalliertem Paket startet
-  die Integration normal.
 
 ## Datenschutz
 
@@ -874,7 +867,7 @@ custom_components/recipe_box/
   coordinator.py     Rezeptsammlung, Abruf, Cache, Aktualisierungsintervall
   scraper.py         HTTP: Chefkoch-API und HTML-Abruf
   parser.py          Reine Parser (JSON-LD, Chefkoch, Zeiten, Mengen)
-  importer.py        Fremde Sammlungen: Paprika, Mealie, Nextcloud, PDF
+  importer.py        Fremde Sammlungen: Mealie, Nextcloud
   suggestion.py      Wochenvorschlag (Favoriten, Zeitlimit, Gruppen)
   plan.py            Wochenplan-Einträge und Kalender-Termine
   intents.py         Assist-Intents und Sätze
@@ -913,7 +906,7 @@ strukturierte Zutaten sowie pluralisierte Zutatennamen):
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install "homeassistant==2025.1.4" "pytest-homeassistant-custom-component==0.13.205" "pypdf==7.3.0"
+.venv/bin/pip install "homeassistant==2025.1.4" "pytest-homeassistant-custom-component==0.13.205"
 .venv/bin/python -m pytest tests/ha_smoke -q -o asyncio_mode=auto -p no:cacheprovider
 ```
 

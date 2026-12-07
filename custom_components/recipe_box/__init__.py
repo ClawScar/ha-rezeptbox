@@ -312,7 +312,7 @@ IMPORT_RECIPE_FILE_SCHEMA = vol.All(
             ),
             vol.Optional(ATTR_FILENAME, default=""): cv.string,
             vol.Optional(ATTR_FORMAT, default="auto"): vol.In(
-                ["auto", "paprika", "mealie", "nextcloud", "recipe_box", "pdf"]
+                ["auto", "mealie", "nextcloud", "recipe_box"]
             ),
             vol.Optional(ATTR_GROUPS): vol.All(cv.ensure_list, [cv.string]),
         }
@@ -1328,7 +1328,7 @@ async def _async_suggest_week_plan(
 async def _async_import_recipe_file(
     hass: HomeAssistant, call: ServiceCall
 ) -> dict[str, Any]:
-    """Import a Paprika/Mealie/Nextcloud collection, a PDF or an export."""
+    """Import a Mealie or Nextcloud collection or an own export."""
     hub = _get_hub(hass)
     if hub is None:
         raise HomeAssistantError("Die Rezeptbox ist nicht eingerichtet.")

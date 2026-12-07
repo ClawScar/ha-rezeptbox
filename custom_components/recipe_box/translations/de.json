@@ -379,11 +379,11 @@
     },
     "import_recipe_file": {
       "name": "Rezepte aus Datei importieren",
-      "description": "Liest Rezept-Sammlungen aus Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, einer Rezeptbox-Sicherung oder PDFs mit Text ein.",
+      "description": "Liest Rezept-Sammlungen aus Mealie, Nextcloud Cookbook oder einer Rezeptbox-Sicherung ein.",
       "fields": {
         "path": {
           "name": "Pfad",
-          "description": "Datei im Home-Assistant-Konfigurationsordner, zum Beispiel rezepte.paprikarecipes."
+          "description": "Datei im Home-Assistant-Konfigurationsordner, zum Beispiel mealie-export.json."
         },
         "content": {
           "name": "Inhalt",
@@ -391,7 +391,7 @@
         },
         "encoding": {
           "name": "Kodierung",
-          "description": "text für JSON, base64 für Binärdateien wie .paprikarecipes oder PDF."
+          "description": "text für JSON, base64 für kodierte JSON-Inhalte."
         },
         "filename": {
           "name": "Dateiname",
@@ -461,7 +461,7 @@
       "message": "Eine Gruppe braucht einen Namen."
     },
     "unknown_format": {
-      "message": "Die Datei ist kein bekanntes Rezeptformat. Unterstützt werden Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, eine Rezeptbox-Sicherung und PDFs mit Text."
+      "message": "Die Datei ist kein bekanntes Rezeptformat. Unterstützt werden Mealie, Nextcloud Cookbook und eine Rezeptbox-Sicherung."
     },
     "invalid_file": {
       "message": "Die Datei konnte nicht gelesen werden."
@@ -474,9 +474,6 @@
     },
     "file_too_large": {
       "message": "Die Datei ist zu groß (höchstens 25 MB)."
-    },
-    "pdf_without_text": {
-      "message": "Das PDF enthält keinen lesbaren Text. Fotografiere die Seiten stattdessen mit dem Foto-Scanner."
     }
   },
   "entity": {

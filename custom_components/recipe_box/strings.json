@@ -379,11 +379,11 @@
     },
     "import_recipe_file": {
       "name": "Import recipes from a file",
-      "description": "Reads recipe collections from Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, a Rezeptbox backup or PDFs with a text layer.",
+      "description": "Reads recipe collections from Mealie, Nextcloud Cookbook or a Rezeptbox backup.",
       "fields": {
         "path": {
           "name": "Path",
-          "description": "File inside the Home Assistant configuration folder, for example recipes.paprikarecipes."
+          "description": "File inside the Home Assistant configuration folder, for example mealie-export.json."
         },
         "content": {
           "name": "Content",
@@ -391,7 +391,7 @@
         },
         "encoding": {
           "name": "Encoding",
-          "description": "text for JSON, base64 for binary files such as .paprikarecipes or PDF."
+          "description": "text for JSON, base64 for encoded JSON content."
         },
         "filename": {
           "name": "File name",
@@ -461,7 +461,7 @@
       "message": "A group needs a name."
     },
     "unknown_format": {
-      "message": "The file is not a known recipe format. Supported are Paprika (.paprikarecipes), Mealie, Nextcloud Cookbook, a Rezeptbox backup and PDFs with text."
+      "message": "The file is not a known recipe format. Supported are Mealie, Nextcloud Cookbook and a Rezeptbox backup."
     },
     "invalid_file": {
       "message": "The file could not be read."
@@ -474,9 +474,6 @@
     },
     "file_too_large": {
       "message": "The file is too large (25 MB at most)."
-    },
-    "pdf_without_text": {
-      "message": "The PDF has no readable text. Photograph the pages with the photo scanner instead."
     }
   },
   "entity": {

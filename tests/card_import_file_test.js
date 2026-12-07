@@ -1,9 +1,8 @@
 /* Tests for importing recipes from a file.
  *
- * The data tab offers a file picker. JSON travels as text, a Paprika
- * collection or a PDF as base64; the card only reads the file and the
- * integration parses it. Files above 8 MB are refused with a hint to the
- * service call with a server-side path.
+ * The data tab offers a file picker. JSON travels as text; the card only reads
+ * the file and the integration parses it. Files above 8 MB are refused with a
+ * hint to the service call with a server-side path.
  *
  * Run with: node tests/card_import_file_test.js
  */
@@ -144,7 +143,7 @@ const main = async () => {
   const markup = german.shadowRoot.innerHTML;
   has(markup, "Aus Datei importieren");
   has(markup, 'class="recipe-file-input" type="file"');
-  has(markup, ".json,.paprikarecipes,.pdf");
+  has(markup, ".json,application/json");
   has(markup, "8 MB");
   has(markup, "recipe_box.import_recipe_file");
   has(markup, "path");
@@ -205,22 +204,7 @@ const main = async () => {
   );
   card._importGroup = "";
 
-  // 5. A Paprika collection is read as base64 without the data URL prefix.
-  calls.length = 0;
-  reading.dataUrl = "data:application/octet-stream;base64,QUJD";
-  await card._importRecipeFile(file("Sammlung.paprikarecipes"));
-  assert.equal(calls[0].data.encoding, "base64");
-  assert.equal(calls[0].data.content, "QUJD", "only the payload is sent");
-  assert.equal(calls[0].data.filename, "Sammlung.paprikarecipes");
-
-  // 6. A PDF takes the same way.
-  calls.length = 0;
-  reading.dataUrl = "data:application/pdf;base64,JVBERi0=";
-  await card._importRecipeFile(file("Karten.pdf", "application/pdf"));
-  assert.equal(calls[0].data.encoding, "base64");
-  assert.equal(calls[0].data.content, "JVBERi0=");
-
-  // 7. Files above 8 MB never leave the browser.
+  // 5. Files above 8 MB never leave the browser.
   calls.length = 0;
   notes.length = 0;
   await card._importRecipeFile(file("riesig.json", "application/json", 9 * 1024 * 1024));
@@ -230,7 +214,7 @@ const main = async () => {
     "the reason names the limit"
   );
 
-  // 8. A read error is reported instead of a broken call.
+  // 6. A read error is reported instead of a broken call.
   calls.length = 0;
   notes.length = 0;
   reading.error = new Error("kaputt");
@@ -243,12 +227,11 @@ const main = async () => {
     "a failed read says so"
   );
 
-  // 9. The picker is wired to the new method and stays out of the way.
+  // 7. The picker is wired to the new method and stays out of the way.
   has(source, 'querySelector("input.recipe-file-input")');
   has(source, "this._importRecipeFile(chosen)");
   has(source, '"import_recipe_file"');
-  has(source, "readFileAs(file, isJson ? \"text\" : \"base64\")");
-  has(source, "base64FromDataUrl(raw)");
+  has(source, "readFileAs(file)");
   assert.equal(
     count(german.shadowRoot.innerHTML, 'class="recipe-file-input"'),
     1,

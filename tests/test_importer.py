@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import gzip
-import io
 import json
 import sys
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
@@ -48,23 +45,12 @@ class FakeHub:
         return added
 
 
-def paprika_archive(recipes: list[dict]) -> bytes:
-    """Build a Paprika archive: a ZIP of gzip compressed JSON files."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for index, recipe in enumerate(recipes):
-            name = f"{recipe.get('name', 'rezept')}-{index}.paprika"
-            archive.writestr(name, gzip.compress(json.dumps(recipe).encode("utf-8")))
-    return buffer.getvalue()
-
-
 class DetectFormatTest(unittest.TestCase):
-    def test_zip_magic_is_paprika(self) -> None:
-        archive = paprika_archive([{"name": "X", "ingredients": ["1 Ei"]}])
-        self.assertEqual(importer.detect_format("sammlung.zip", archive), "paprika")
-
-    def test_extension_is_paprika(self) -> None:
-        self.assertEqual(importer.detect_format("Rezepte.paprikarecipes", b""), "paprika")
+    def test_paprika_and_pdf_are_not_supported(self) -> None:
+        self.assertEqual(
+            importer.detect_format("Rezepte.paprikarecipes", b""), "unknown"
+        )
+        self.assertEqual(importer.detect_format("rezept.pdf", b"%PDF-1.7\n"), "unknown")
 
     def test_mealie_fixture(self) -> None:
         data = (FIXTURES / "mealie_export.json").read_bytes()
@@ -78,70 +64,8 @@ class DetectFormatTest(unittest.TestCase):
         data = json.dumps({"recipes": [{"title": "X"}], "plan": {}}).encode()
         self.assertEqual(importer.detect_format("sicherung.json", data), "recipe_box")
 
-    def test_pdf_by_header_and_extension(self) -> None:
-        self.assertEqual(importer.detect_format("", b"%PDF-1.7\n"), "pdf")
-        self.assertEqual(importer.detect_format("rezept.pdf", b""), "pdf")
-
     def test_unknown_binary(self) -> None:
         self.assertEqual(importer.detect_format("bild.jpg", b"\xff\xd8\xff"), "unknown")
-
-
-class PaprikaImportTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.data = paprika_archive(
-            [
-                {
-                    "name": "Apfelkuchen",
-                    "ingredients": "4 Äpfel\n200 g Mehl\n2 Eier",
-                    "directions": "Äpfel schälen.\nTeig rühren und backen.",
-                    "servings": "8 servings",
-                    "categories": ["Backen", "Kuchen"],
-                    "image": "https://example.org/kuchen.jpg",
-                    "source_url": "https://example.org/apfelkuchen",
-                    "description": "Omas Rezept",
-                }
-            ]
-        )
-
-    def test_parses_a_paprika_recipe(self) -> None:
-        recipes = importer.parse_import(self.data, filename="Rezepte.paprikarecipes")
-        self.assertEqual(len(recipes), 1)
-        recipe = recipes[0]
-        self.assertEqual(recipe["title"], "Apfelkuchen")
-        self.assertEqual(recipe["ingredients"], ["4 Äpfel", "200 g Mehl", "2 Eier"])
-        self.assertEqual(len(recipe["instructions"]), 2)
-        self.assertEqual(recipe["servings"], 8)
-        self.assertEqual(recipe["tags"], ["Backen", "Kuchen"])
-        self.assertEqual(recipe["image_url"], "https://example.org/kuchen.jpg")
-        self.assertEqual(recipe["source_url"], "https://example.org/apfelkuchen")
-        self.assertEqual(recipe["site"], "Paprika")
-        self.assertEqual(recipe["description"], "Omas Rezept")
-
-    def test_structured_ingredients_are_scalable(self) -> None:
-        recipe = importer.parse_import(self.data, fmt="paprika")[0]
-        flour = recipe["ingredients_structured"][1]
-        self.assertEqual(flour["amount"], 200)
-        self.assertEqual(flour["unit"], "g")
-        self.assertEqual(flour["name"], "Mehl")
-        self.assertEqual(flour["text"], "200 g Mehl")
-
-    def test_broken_file_is_skipped_not_fatal(self) -> None:
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
-            archive.writestr("gut.paprika", gzip.compress(json.dumps({
-                "name": "Gut",
-                "ingredients": ["1 Zwiebel"],
-            }).encode()))
-            archive.writestr("kaputt.paprika", b"kein json")
-        items, errors = importer._parse(buffer.getvalue(), fmt="paprika")
-        self.assertEqual([item["title"] for item in items], ["Gut"])
-        self.assertEqual(errors[0]["code"], "invalid_file")
-
-    def test_recipe_without_ingredients_is_reported(self) -> None:
-        data = paprika_archive([{"name": "Leer", "ingredients": []}])
-        items, errors = importer._parse(data, fmt="paprika")
-        self.assertEqual(items, [])
-        self.assertEqual(errors[0]["code"], "no_recipe")
 
 
 class JsonImportTest(unittest.TestCase):
@@ -216,82 +140,6 @@ class JsonImportTest(unittest.TestCase):
         with self.assertRaises(importer.ImportFileError) as context:
             importer.parse_import(data, filename="sicherung.json")
         self.assertEqual(context.exception.code, "no_recipes")
-
-    def test_pdf_without_text_layer_raises(self) -> None:
-        with self.assertRaises(importer.ImportFileError) as context:
-            importer.parse_import(b"%PDF-1.4\nkaputt", filename="rezept.pdf")
-        self.assertIn(context.exception.code, {"pdf_without_text", "invalid_file"})
-
-
-def _pdf_with_text(lines: list[str]) -> bytes:
-    """Build a minimal one-page PDF with a real text layer."""
-    content_lines = ["BT", "/F1 12 Tf", "20 700 Td", "16 TL"]
-    for index, line in enumerate(lines):
-        safe = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-        if index:
-            content_lines.append("T*")
-        content_lines.append(f"({safe}) Tj")
-    content_lines.append("ET")
-    content = "\n".join(content_lines).encode("latin-1")
-
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
-        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-        b"<< /Length "
-        + str(len(content)).encode()
-        + b" >>\nstream\n"
-        + content
-        + b"\nendstream",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ]
-
-    out = bytearray(b"%PDF-1.4\n")
-    offsets: list[int] = []
-    for number, body in enumerate(objects, start=1):
-        offsets.append(len(out))
-        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
-
-    xref_offset = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n".encode()
-    out += b"0000000000 65535 f \n"
-    for offset in offsets:
-        out += f"{offset:010d} 00000 n \n".encode()
-    out += (
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
-        f"startxref\n{xref_offset}\n%%EOF\n"
-    ).encode()
-    return bytes(out)
-
-
-try:  # pragma: no cover - depends on the test environment
-    import pypdf  # noqa: F401
-
-    HAS_PYPDF = True
-except ImportError:  # pragma: no cover
-    HAS_PYPDF = False
-
-
-class PdfImportTest(unittest.TestCase):
-    @unittest.skipUnless(HAS_PYPDF, "pypdf fehlt (steht in manifest.json)")
-    def test_pdf_with_text_layer_is_read(self) -> None:
-        data = _pdf_with_text(
-            [
-                "Omas Apfelkuchen",
-                "Zutaten",
-                "4 Aepfel",
-                "200 g Mehl",
-                "Zubereitung",
-                "Teig ruehren und backen.",
-            ]
-        )
-        recipes = importer.parse_import(data, filename="rezept.pdf")
-        self.assertEqual(len(recipes), 1)
-        self.assertEqual(recipes[0]["title"], "Omas Apfelkuchen")
-        self.assertEqual(recipes[0]["ingredients"], ["4 Aepfel", "200 g Mehl"])
-        self.assertEqual(recipes[0]["instructions"], ["Teig ruehren und backen."])
-
 
 class AsyncImportTest(unittest.TestCase):
     def setUp(self) -> None:

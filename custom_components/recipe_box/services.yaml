@@ -401,7 +401,7 @@ suggest_week_plan:
 import_recipe_file:
   fields:
     path:
-      example: rezepte.paprikarecipes
+      example: mealie-export.json
       selector:
         text:
     content:
@@ -426,11 +426,9 @@ import_recipe_file:
         select:
           options:
             - auto
-            - paprika
             - mealie
             - nextcloud
             - recipe_box
-            - pdf
     groups:
       example:
         - Importiert

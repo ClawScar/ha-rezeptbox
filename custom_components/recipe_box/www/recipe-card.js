@@ -3426,22 +3426,15 @@ const deleteButtonHtml = (entityId, pending) => `<button class="delete${pending 
 
 /* The frontend wraps a service response as { context, response }; some
  * versions handed back the payload itself. Accept both shapes. */
-/* File reading for the import: JSON travels as text, a Paprika collection or
- * a PDF as base64, because both are binary and the integration decodes them. */
-const readFileAs = (file, mode) =>
+/* File reading for the import: the picker only accepts JSON, which travels as
+ * text; parsing and storage stay in the integration. */
+const readFileAs = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error || new Error("read failed"));
     reader.onload = () => resolve(String(reader.result || ""));
-    if (mode === "text") reader.readAsText(file);
-    else reader.readAsDataURL(file);
+    reader.readAsText(file);
   });
-
-const base64FromDataUrl = (value) => {
-  const text = String(value || "");
-  const comma = text.indexOf(",");
-  return comma >= 0 ? text.slice(comma + 1) : text;
-};
 
 const serviceResponse = (reply) =>
   reply && typeof reply === "object" && reply.context && "response" in reply
@@ -5141,11 +5134,11 @@ class RecipeBoxListCard extends HTMLElement {
       ? `<div class="data-section">
           <h3>${tr("Aus Datei importieren", "Import from a file")}</h3>
           <div class="tools">
-            <label class="import-file-label">${tr("Datei wählen", "Choose file")}<input class="recipe-file-input" type="file" accept=".json,.paprikarecipes,.pdf,application/json,application/pdf"${this._importingFile ? " disabled" : ""}></label>
+            <label class="import-file-label">${tr("Datei wählen", "Choose file")}<input class="recipe-file-input" type="file" accept=".json,application/json"${this._importingFile ? " disabled" : ""}></label>
           </div>
           <p class="tab-hint">${tr(
-            "JSON, Paprika-Sammlung (.paprikarecipes) oder PDF, bis 8 MB. Große Sammlungen lassen sich über den Service recipe_box.import_recipe_file mit path einlesen – die Datei muss dann im Home-Assistant-Konfigurationsordner liegen.",
-            "JSON, Paprika collection (.paprikarecipes) or PDF, up to 8 MB. Large collections can be read with the recipe_box.import_recipe_file service and path – the file then has to live in the Home Assistant configuration folder."
+            "JSON, bis 8 MB. Große Sammlungen lassen sich über den Service recipe_box.import_recipe_file mit path einlesen – die Datei muss dann im Home-Assistant-Konfigurationsordner liegen.",
+            "JSON, up to 8 MB. Large collections can be read with the recipe_box.import_recipe_file service and path – the file then has to live in the Home Assistant configuration folder."
           )}</p>
         </div>`
       : "";
@@ -6578,9 +6571,8 @@ class RecipeBoxListCard extends HTMLElement {
     }
   }
 
-  /* A JSON backup, a Paprika collection or a PDF straight from the phone.
-   * The card only reads the file; format detection, parsing and storage stay
-   * in the integration. */
+  /* A JSON backup straight from the phone. The card only reads the file;
+   * format detection, parsing and storage stay in the integration. */
   async _importRecipeFile(file) {
     if (!file || !this._hass || this._importingFile) return;
     const maxBytes = 8 * 1024 * 1024;
@@ -6596,17 +6588,15 @@ class RecipeBoxListCard extends HTMLElement {
       return;
     }
     const name = String(file.name || "");
-    const isJson =
-      /\.json$/i.test(name) || String(file.type || "").includes("json");
     this._importingFile = true;
     try {
-      const raw = await readFileAs(file, isJson ? "text" : "base64");
+      const raw = await readFileAs(file);
       const reply = await this._hass.callService(
         "recipe_box",
         "import_recipe_file",
         {
-          content: isJson ? raw : base64FromDataUrl(raw),
-          encoding: isJson ? "text" : "base64",
+          content: raw,
+          encoding: "text",
           filename: name,
           groups: this._importGroups(),
         },

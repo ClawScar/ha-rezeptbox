@@ -1,8 +1,7 @@
 """Import recipes from other recipe collections.
 
-Supported formats: Paprika (``.paprikarecipes``), Mealie JSON exports,
-Nextcloud Cookbook JSON, the export of this integration and, when ``pypdf`` is
-available, PDF files with a text layer.
+Supported formats: Mealie JSON exports, Nextcloud Cookbook JSON and the
+export of this integration.
 
 The module deliberately has no Home Assistant imports at module level so the
 parsers can be unit-tested with plain Python (see ``tests/test_importer.py``);
@@ -13,11 +12,8 @@ from __future__ import annotations
 
 import base64
 import binascii
-import gzip
-import io
 import json
 import re
-import zipfile
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -29,16 +25,10 @@ except ImportError:  # Imported as a plain module by the unit tests.
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MANUAL_URL_PREFIX = "manual://"
-FORMATS = ("paprika", "mealie", "nextcloud", "recipe_box", "pdf")
+FORMATS = ("mealie", "nextcloud", "recipe_box")
 
 _SERVINGS_RE = re.compile(r"\d+")
 _TAG_RE = re.compile(r"#([^\s#]+)")
-_SECTION_RE = re.compile(
-    r"^(zutaten|ingredients|zubereitung|anleitung|instructions|directions|steps)\b",
-    re.IGNORECASE,
-)
-_INGREDIENT_SECTIONS = {"zutaten", "ingredients"}
-_STEP_SECTIONS = {"zubereitung", "anleitung", "instructions", "directions", "steps"}
 
 
 class ImportFileError(Exception):
@@ -59,12 +49,6 @@ class ImportFileError(Exception):
 
 def detect_format(filename: str, data: bytes) -> str:
     """Return the format of an uploaded file, ``unknown`` when not supported."""
-    name = (filename or "").strip().lower()
-    if name.endswith(".paprikarecipes") or _is_zip(data):
-        return "paprika"
-    if name.endswith(".pdf") or data[:5] == b"%PDF-":
-        return "pdf"
-
     payload = _load_json(data)
     if payload is None:
         return "unknown"
@@ -89,11 +73,6 @@ def detect_format(filename: str, data: bytes) -> str:
     if "recipeIngredient" in first:
         return "mealie"
     return "unknown"
-
-
-def _is_zip(data: bytes) -> bool:
-    """Return True for a ZIP archive, including an empty one."""
-    return data[:2] == b"PK" and data[2:4] in (b"\x03\x04", b"\x05\x06")
 
 
 def _load_json(data: bytes) -> Any:
@@ -133,13 +112,8 @@ def _parse(
         raise ImportFileError(
             "unknown_format",
             "Das Dateiformat wurde nicht erkannt. Unterstuetzt werden "
-            "Paprika, Mealie, Nextcloud Cookbook, der eigene Export und PDF.",
+            "Mealie, Nextcloud Cookbook und der eigene Export.",
         )
-
-    if resolved == "paprika":
-        return _parse_paprika(data)
-    if resolved == "pdf":
-        return _parse_pdf(data), []
 
     payload = _load_json(data)
     if payload is None:
@@ -150,68 +124,6 @@ def _parse(
         return _parse_nextcloud(payload), []
     return _parse_recipe_box(payload), []
 
-
-def _parse_paprika(data: bytes) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """Read a Paprika archive: a ZIP of gzip compressed ``.paprika`` files."""
-    items: list[dict[str, Any]] = []
-    errors: list[dict[str, str]] = []
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as err:
-        raise ImportFileError(
-            "invalid_file", "Die Paprika-Datei ist kein gueltiges ZIP-Archiv."
-        ) from err
-
-    with archive:
-        for info in archive.infolist():
-            if info.is_dir():
-                continue
-            if not info.filename.lower().endswith((".paprika", ".paprikarecipe", ".json")):
-                continue
-            try:
-                raw = archive.read(info)
-            except (OSError, RuntimeError, zipfile.BadZipFile):
-                errors.append({"title": info.filename, "code": "invalid_file"})
-                continue
-            try:
-                raw = gzip.decompress(raw)
-            except OSError:
-                pass  # Some exports store plain JSON inside the ZIP.
-            try:
-                payload = json.loads(raw.decode("utf-8-sig"))
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-                errors.append({"title": info.filename, "code": "invalid_file"})
-                continue
-            if isinstance(payload, dict) and isinstance(payload.get("recipe"), dict):
-                payload = payload["recipe"]
-            if not isinstance(payload, dict):
-                errors.append({"title": info.filename, "code": "invalid_file"})
-                continue
-            recipe = _normalize_paprika(payload)
-            if recipe is None:
-                errors.append(
-                    {"title": str(payload.get("name") or info.filename), "code": "no_recipe"}
-                )
-            else:
-                items.append(recipe)
-
-    if not items and not errors:
-        raise ImportFileError("no_recipes", "Das Archiv enthaelt keine Rezepte.")
-    return items, errors
-
-
-def _normalize_paprika(payload: dict[str, Any]) -> dict[str, Any] | None:
-    return _normalize(
-        title=payload.get("name") or payload.get("title"),
-        ingredients=payload.get("ingredients"),
-        instructions=payload.get("directions") or payload.get("instructions"),
-        servings=payload.get("servings"),
-        tags=payload.get("categories") or payload.get("tags"),
-        image_url=_absolute_image(payload.get("image")),
-        site="Paprika",
-        description=payload.get("description"),
-        source_url=_absolute_image(payload.get("source_url")),
-    )
 
 
 def _parse_mealie(payload: Any) -> list[dict[str, Any]]:
@@ -325,65 +237,6 @@ def _parse_recipe_box(payload: Any) -> list[dict[str, Any]]:
     if not items:
         raise ImportFileError("no_recipes", "Der Export enthaelt keine Rezepte.")
     return items
-
-
-def _parse_pdf(data: bytes) -> list[dict[str, Any]]:
-    """Read a PDF with a text layer; scanned PDFs need the photo scanner."""
-    try:
-        from pypdf import PdfReader
-    except ImportError as err:  # pragma: no cover - depends on the installation
-        raise ImportFileError(
-            "pdf_without_text",
-            "PDF-Import braucht pypdf. Ohne pypdf hilft der Foto-Scanner der Karte.",
-        ) from err
-
-    try:
-        reader = PdfReader(io.BytesIO(data))
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
-    except Exception as err:  # noqa: BLE001 - pypdf raises many types
-        raise ImportFileError("invalid_file", "Das PDF konnte nicht gelesen werden.") from err
-
-    lines = [clean_text(line) for line in text.splitlines()]
-    lines = [line for line in lines if line]
-    if not lines:
-        raise ImportFileError(
-            "pdf_without_text",
-            "Das PDF enthaelt keinen Text. Fotografiere die Seiten stattdessen "
-            "mit dem Foto-Scanner.",
-        )
-
-    title = lines[0]
-    section: str | None = None
-    ingredients: list[str] = []
-    instructions: list[str] = []
-    for line in lines[1:]:
-        match = _SECTION_RE.match(line)
-        if match and len(line) <= 40:
-            section = match.group(1).lower()
-            continue
-        if section in _INGREDIENT_SECTIONS:
-            ingredients.append(line)
-        elif section in _STEP_SECTIONS:
-            instructions.append(line)
-
-    if not ingredients:
-        raise ImportFileError(
-            "pdf_without_text",
-            "Im PDF wurden keine Zutaten erkannt. Nutze bitte den Foto-Scanner.",
-        )
-    return [
-        _normalize(
-            title=title,
-            ingredients=ingredients,
-            instructions=instructions,
-            servings=None,
-            tags=None,
-            image_url="",
-            site="PDF",
-            description="",
-            source_url="",
-        )
-    ]
 
 
 # ---------------------------------------------------------------------------
