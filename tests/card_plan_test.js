@@ -118,6 +118,7 @@ const planMarkup = (language, plan) => {
   const card = new RecipeBoxListCard();
   card.setConfig({});
   card._tab = "plan";
+  card._tabAuto = false;
   card.hass = hassFor(language, plan);
   return card.shadowRoot.innerHTML;
 };
@@ -268,6 +269,7 @@ assert.equal(count(two, 'class="plan-thumb'), 7);
 const withoutImages = new RecipeBoxListCard();
 withoutImages.setConfig({ show_image: false });
 withoutImages._tab = "plan";
+withoutImages._tabAuto = false;
 withoutImages.hass = hassFor("de", [lasagne]);
 hasNot(withoutImages.shadowRoot.innerHTML, 'class="plan-thumb');
 hasNot(withoutImages.shadowRoot.innerHTML, 'plan-row-picture"');
@@ -275,6 +277,8 @@ hasNot(withoutImages.shadowRoot.innerHTML, 'plan-row-picture"');
 // 13. Each recipe row offers a day picker with the next seven days.
 const listCard = new RecipeBoxListCard();
 listCard.setConfig({});
+/* A filled week would start on the plan; this looks at the recipe list. */
+listCard.applyView({ tab: "recipes", selected: null });
 listCard.hass = hassFor("de", [lasagne]);
 const listEntries = listCard._recipes();
 let list = listCard.shadowRoot.innerHTML;

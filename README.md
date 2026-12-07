@@ -43,6 +43,8 @@ photo, groups, portions and tickable ingredients.*
 - **Weekly meal plan** – seven days with next/previous week, “leftovers” and
   “eating out” days, plus the shopping list for the visible week. Tap a planned
   day’s photo or arrow to open the recipe; the back arrow returns to the plan.
+  Without a remembered tab the card starts on the plan while the current week
+  has something planned, and on the recipe list otherwise.
 - **Own recipes and photo scanner** – add family recipes without a link, read
   printed recipe cards with the built-in offline OCR or the AI set up in Home
   Assistant (handwriting included), and edit stored recipes later.
@@ -423,6 +425,11 @@ Rezepts; ohne Foto steht dort ein Platzhalter, leere Tage bleiben gestrichelt.
 Ein Tipp auf das Foto oder den Pfeil neben dem Auswahlfeld öffnet das geplante
 Rezept, und **Zurück** führt wieder in den Wochenplan. Tage mit **Reste** oder
 **Auswärts** haben nichts zu öffnen.
+
+Ohne gespeicherten Tab und ohne Tab in der Adresse startet die Karte im
+**Wochenplan**, sobald in der laufenden Woche etwas geplant ist – sonst zeigt
+sie die Rezeptliste. Ein zuletzt gewählter Tab und direkte Links bleiben
+stärker als dieser automatische Einstieg.
 Die sieben Tage stehen immer untereinander – auch auf breiten Bildschirmen, wo jede Zeile nur einen Rahmen bekommt.
 
 Im Auswahlfeld eines Tages stehen neben den Rezepten auch **Reste** und

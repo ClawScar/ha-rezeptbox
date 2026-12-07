@@ -153,6 +153,8 @@ has(detail, "Zutaten", "ingredients follow the recipe without a picker");
 
 const listPlan = new RecipeBoxListCard();
 listPlan.setConfig({});
+/* A filled week starts on the plan; the list itself still offers planning. */
+listPlan.applyView({ tab: "recipes", selected: null });
 listPlan.hass = hass;
 has(listPlan.shadowRoot.innerHTML, 'class="plan-add', "planning stays in the list");
 
@@ -190,6 +192,7 @@ has(favoriteCard.shadowRoot.innerHTML, "mdi:star");
 
 const listCard = new RecipeBoxListCard();
 listCard.setConfig({});
+listCard.applyView({ tab: "recipes", selected: null });
 listCard.hass = hass;
 const list = listCard.shadowRoot.innerHTML;
 assert.equal(count(list, 'class="recipe-favorite'), 2, "every recipe row has a star");
@@ -201,6 +204,7 @@ has(list, 'class="filter-favorites" type="button" aria-pressed="false"');
 // 5. The recipe tab filters the collection down to favorites.
 const favoritesCard = new RecipeBoxListCard();
 favoritesCard.setConfig({});
+favoritesCard.applyView({ tab: "recipes", selected: null });
 favoritesCard.hass = hass;
 favoritesCard._filter.onlyFavorites = true;
 favoritesCard._renderList(favoritesCard._recipes());
@@ -218,6 +222,7 @@ has(favoritesList, 'class="item-title">Lasagne<');
 lasagne.attributes.favorite = false;
 const emptyFavorites = new RecipeBoxListCard();
 emptyFavorites.setConfig({});
+emptyFavorites.applyView({ tab: "recipes", selected: null });
 emptyFavorites.hass = hass;
 emptyFavorites._filter.onlyFavorites = true;
 emptyFavorites._renderList(emptyFavorites._recipes());

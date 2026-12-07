@@ -159,7 +159,8 @@ assert.equal(
 // 3. URLs map back to a view.
 const same = (actual, expected) =>
   assert.equal(JSON.stringify(actual), JSON.stringify(expected));
-same(VIEW.viewFromPath(""), { tab: "recipes", selected: null });
+same(VIEW.viewFromPath(""), { tab: "", selected: null });
+same(VIEW.viewFromPath("/"), { tab: "", selected: null });
 same(VIEW.viewFromPath("/plan"), { tab: "plan", selected: null });
 same(VIEW.viewFromPath("/data/"), { tab: "data", selected: null });
 same(VIEW.viewFromPath("/recipe/sensor.lasagne"), {
@@ -194,6 +195,11 @@ assert.equal(toggle.composed, true);
 // 6. The card is configured to report navigation back to the panel.
 const second = freshPanel();
 assert.equal(second.card.name, "recipe-box-list");
+assert.equal(
+  second.card.views.length,
+  0,
+  "the bare page leaves the start tab to the card"
+);
 assert.equal(typeof second.card.config.navigate, "function");
 assert.equal(typeof second.card.config.goBack, "function");
 

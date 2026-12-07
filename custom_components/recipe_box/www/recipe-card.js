@@ -676,6 +676,14 @@ const weekDays = (count = 7, offset = 0) => {
   return days;
 };
 
+/* True while the running week carries any plan entry, recipe or note. */
+const weekHasPlan = (hass) => {
+  const dates = new Set(weekDays(7, 0).map((day) => day.iso));
+  return mealPlanEntries(hass).some((entry) =>
+    dates.has(String((entry && entry.date) || ""))
+  );
+};
+
 const rangeDayLabel = (iso) => {
   const date = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(date.getTime())) return String(iso || "");
@@ -2338,14 +2346,17 @@ const tabStorageKey = (entities) => `${TAB_PREFIX}${entityKey(entities)}`;
 const groupStorageKey = (entities) => `${GROUP_PREFIX}${entityKey(entities)}`;
 
 /* The list remembers the last tab per card, so a reload does not jump back. */
-const readTab = (entities) => {
+const storedTab = (entities) => {
   try {
     const value = window.localStorage.getItem(tabStorageKey(entities));
-    return knownTab(value) ? value : "recipes";
+    return knownTab(value) ? value : null;
   } catch (error) {
-    return "recipes";
+    return null;
   }
 };
+
+const readTab = (entities, fallback = "recipes") =>
+  storedTab(entities) || fallback;
 
 const writeTab = (entities, tab) => {
   if (!knownTab(tab)) return;
@@ -2365,6 +2376,8 @@ const viewFromPath = (path) => {
     .replace(/^\/+|\/+$/g, "")
     .split("/")
     .filter(Boolean);
+  /* The bare page carries no tab; the card picks its own start there. */
+  if (!parts.length) return { tab: "", selected: null };
   if (parts[0] === "recipe" && parts[1]) {
     let selected = parts[1];
     try {
@@ -4128,6 +4141,8 @@ class RecipeBoxListCard extends HTMLElement {
       onlyFavorites: false,
     };
     this._tab = "recipes";
+    /* True until a stored tab, a URL view or the first state decides. */
+    this._tabAuto = true;
     this._restoreFocus = false;
     this._planPicker = null;
     this._planOffset = 0;
@@ -4154,7 +4169,9 @@ class RecipeBoxListCard extends HTMLElement {
       entities,
     };
     this._signature = null;
-    this._tab = readTab(entities);
+    const stored = readTab(entities, "");
+    this._tab = stored || "recipes";
+    this._tabAuto = !stored;
     this._filter.group = readGroup(entities);
     this._render();
   }
@@ -4163,6 +4180,17 @@ class RecipeBoxListCard extends HTMLElement {
     this._hass = hass;
     setUiLanguage(hass);
     if (!this._config) return;
+
+    /* Nothing stored and no URL tab: a filled running week opens on the plan,
+     * everything else on the recipe list. Only the first state decides. */
+    if (this._tabAuto) {
+      this._tabAuto = false;
+      const startTab = weekHasPlan(hass) ? "plan" : "recipes";
+      if (startTab !== this._tab) {
+        this._tab = startTab;
+        this._signature = null;
+      }
+    }
 
     const recipes = this._recipes();
     if (this._selected && !recipes.some((entry) => entry.entityId === this._selected)) {
@@ -4202,6 +4230,7 @@ class RecipeBoxListCard extends HTMLElement {
 
   _rememberTab(tab) {
     this._tab = tab;
+    this._tabAuto = false;
     writeTab(this._config ? this._config.entities : null, tab);
   }
 
@@ -4214,6 +4243,8 @@ class RecipeBoxListCard extends HTMLElement {
   applyView(view) {
     const tab = knownTab(view && view.tab) ? view.tab : "recipes";
     const selected = view && view.selected ? String(view.selected) : null;
+    /* A URL view is explicit and outranks the automatic start tab. */
+    this._tabAuto = false;
     if (tab === this._tab && selected === this._selected) return;
     this._tab = tab;
     this._selected = selected;
@@ -6590,7 +6621,7 @@ class RecipeBoxPanel extends HTMLElement {
     this._content = null;
     this._titleNode = null;
     this._shell = false;
-    this._view = { tab: "recipes", selected: null };
+    this._view = { tab: "", selected: null };
   }
 
   connectedCallback() {
@@ -6639,7 +6670,10 @@ class RecipeBoxPanel extends HTMLElement {
   }
 
   _applyView() {
-    if (this._card && this._view) this._card.applyView(this._view);
+    /* The bare page has no tab in the URL: the card picks its own start. */
+    if (this._card && this._view && this._view.tab) {
+      this._card.applyView(this._view);
+    }
   }
 
   _navigate(view, options) {

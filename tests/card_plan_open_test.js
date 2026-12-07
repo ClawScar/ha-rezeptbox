@@ -121,6 +121,7 @@ const planMarkup = (language, plan) => {
   const card = new RecipeBoxListCard();
   card.setConfig({});
   card._tab = "plan";
+  card._tabAuto = false;
   card.hass = hassFor(language, plan);
   return card.shadowRoot.innerHTML;
 };

@@ -111,6 +111,7 @@ const listMarkup = (language, tab = "recipes") => {
   const card = new RecipeBoxListCard();
   card.setConfig({ show_import: true, show_tools: true });
   card._tab = tab;
+  card._tabAuto = false;
   card.hass = hassFor(language);
   return card.shadowRoot.innerHTML;
 };
