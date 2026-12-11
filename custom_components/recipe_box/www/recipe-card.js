@@ -23,7 +23,7 @@
  * servings along, so the shopping list also gets the scaled amounts.
  */
 
-const CARD_VERSION = "3.1.0";
+const CARD_VERSION = "3.1.1-beta.1";
 const DETAIL_TYPE = "recipe-box-card";
 const LIST_TYPE = "recipe-box-list";
 const PANEL_TYPE = "recipe-box-panel";
@@ -6108,6 +6108,9 @@ class RecipeBoxListCard extends HTMLElement {
       });
     }
     this._scanStream = null;
+    /* A render that waited for the viewfinder would reset what was typed. The
+     * copy is taken before the render and written back afterwards. */
+    const draft = this._renderPending ? this._formDraft() : null;
     if (this._scanOverlay && this._scanOverlay.parentNode) {
       this._scanOverlay.parentNode.removeChild(this._scanOverlay);
     }
@@ -6115,6 +6118,37 @@ class RecipeBoxListCard extends HTMLElement {
     this._scanVideo = null;
     this._scanOverlayCanvas = null;
     this._flushPendingRender();
+    this._applyFormDraft(draft);
+  }
+
+  /* Typed values exist only in the form's DOM: a render rebuilds them from the
+   * recipe, which would drop changes that are not saved yet. */
+  _formDraft() {
+    const root = this._formRoot();
+    if (!root || typeof root.querySelector !== "function") return null;
+    const read = (selector) => {
+      const field = root.querySelector(selector);
+      return field && typeof field.value === "string" ? field.value : null;
+    };
+    const draft = {
+      "input.manual-title": read("input.manual-title"),
+      "input.manual-servings": read("input.manual-servings"),
+      "textarea.manual-ingredients": read("textarea.manual-ingredients"),
+      "textarea.manual-instructions": read("textarea.manual-instructions"),
+      "input.manual-tags": read("input.manual-tags"),
+    };
+    return Object.values(draft).some((value) => value !== null) ? draft : null;
+  }
+
+  _applyFormDraft(draft) {
+    if (!draft) return;
+    const root = this._formRoot();
+    if (!root || typeof root.querySelector !== "function") return;
+    Object.entries(draft).forEach(([selector, value]) => {
+      if (value === null) return;
+      const field = root.querySelector(selector);
+      if (field) field.value = value;
+    });
   }
 
   /* Applies the render that was skipped while the picker was open. */
