@@ -3056,6 +3056,20 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
     ? ""
     : `<div class="footer">${cookButton}${favorite}${source}${refresh}${editButton}${printButton}${shopping}</div>`;
 
+  /* On a tablet or a PC the preparation sits next to the ingredients, with a
+   * divider between the two. Narrow cards keep one column. */
+  const ingredientsSection = ingredients
+    ? `<div class="section"><h3>${tr("Zutaten", "Ingredients")}</h3>${servingsControl}${ingredients}</div>`
+    : "";
+  const nutrition = nutritionHtml(attributes);
+  const split = Boolean(ingredientsSection && steps);
+  const columns = ingredientsSection || nutrition || steps
+    ? `<div class="detail-columns${split ? " detail-columns-split" : ""}">
+        <div class="detail-column-ingredients">${ingredientsSection}${nutrition}</div>
+        ${steps}
+      </div>`
+    : "";
+
   return `${image}
     <div class="content">
       <h2>${escapeHtml(recipeTitle(state))}</h2>
@@ -3065,9 +3079,7 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
       ${photoEdit}
       ${groupsEditorHtml(attributes, meta, Array.isArray(meta.groups) ? meta.groups : [])}
       ${updateHintHtml(attributes)}
-      ${ingredients ? `<div class="section"><h3>${tr("Zutaten", "Ingredients")}</h3>${servingsControl}${ingredients}</div>` : ""}
-      ${nutritionHtml(attributes)}
-      ${steps}
+      ${columns}
       ${footer}
     </div>`;
 };
@@ -3864,6 +3876,9 @@ const STYLES = `<style>
   .tag { color: var(--secondary-text-color); border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3)); font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; }
   .description { margin: 0; font-size: 0.9rem; color: var(--secondary-text-color); }
   .section { display: flex; flex-direction: column; }
+  .detail-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .detail-columns > .section { min-width: 0; }
+  .detail-column-ingredients { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   ul.ingredients { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   ul.ingredients label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 0.92rem; color: var(--primary-text-color); cursor: pointer; }
   ul.ingredients input { margin-top: 2px; accent-color: var(--primary-color); }
@@ -3948,7 +3963,7 @@ const STYLES = `<style>
   button.group-remove { background: none; border: none; color: inherit; cursor: pointer; font-size: 0.95rem; line-height: 1; padding: 0 4px; }
   .group-add { display: flex; gap: 6px; align-items: center; }
   .group-add input { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); background: var(--card-background-color, transparent); color: var(--primary-text-color); font-size: 0.85rem; }
-  .group-add button { background: none; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; color: var(--primary-text-color); cursor: pointer; }
+  .group-add button { flex: 0 0 auto; min-width: 8.5em; display: inline-flex; align-items: center; justify-content: center; text-align: center; background: none; border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4)); border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; color: var(--primary-text-color); cursor: pointer; }
   .groups-manager { display: flex; flex-direction: column; gap: 6px; }
   .group-count { margin-left: 6px; font-size: 0.72rem; color: var(--secondary-text-color); }
   button.group-delete { background: none; border: none; color: inherit; cursor: pointer; font-size: 0.95rem; line-height: 1; padding: 0 4px; }
@@ -4008,7 +4023,9 @@ const STYLES = `<style>
   button.week-shopping { grid-column: 1 / -1; width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; }
   .plan-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
   button.suggest-week { width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; background: none; border: 1px solid var(--primary-color); color: var(--primary-color); cursor: pointer; }
-  .footer button.cook-open { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); font-weight: 600; }
+  .footer button { min-height: 34px; box-sizing: border-box; }
+  .footer button.cook-open { background: var(--primary-color); border: 1px solid var(--primary-color); border-radius: 6px; padding: 6px 12px; font-family: inherit; font-size: 0.82rem; color: var(--text-primary-color, #fff); font-weight: 600; cursor: pointer; }
+  .footer button.cook-open:hover { opacity: 0.9; }
   .cook-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; background: var(--card-background-color, #fff); overflow: hidden; }
   /* The mode fills the visible area instead of 100vh: on phones 100vh reaches
    * behind the browser bars and pushed the next button under the navigation
@@ -4124,11 +4141,18 @@ const STYLES = `<style>
     button.plan-clear { position: absolute; top: 8px; right: 8px; }
     .plan-select { min-height: 44px; }
     button.week-shopping { width: auto; min-width: 260px; justify-self: start; }
+    /* Ingredients left, preparation right; the divider fades out at both ends. */
+    .detail-columns-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 26px; }
+    .detail-columns-split > .section { position: relative; padding-left: 27px; }
+    .detail-columns-split > .section::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 1px; border-radius: 1px; background: linear-gradient(180deg, transparent, var(--divider-color, rgba(127, 127, 127, 0.35)) 8%, var(--divider-color, rgba(127, 127, 127, 0.35)) 92%, transparent); }
   }
   @media print {
     .servings, .shopping-row, .filter-bar, .tools, .import-bar, .import-group-row, .tabs, .group-tabs, .groups-manager, .footer button, .list-bar, button.delete, button.plan-add, .day-strip, .groups-editor, .selection-bar, .dialog-backdrop { display: none !important; }
     ha-card { box-shadow: none; }
     .content { padding: 0; gap: 8px; }
+    .detail-columns, .detail-columns-split { grid-template-columns: minmax(0, 1fr) !important; }
+    .detail-columns-split > .section { padding-left: 0 !important; }
+    .detail-columns-split > .section::before { display: none !important; }
     button.plan-open, button.plan-thumb-button { display: none !important; }
     .recipe-image { max-height: 180px; }
     .chips .chip, .tag { border: 1px solid #999; }
