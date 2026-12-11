@@ -2996,13 +2996,13 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
     : "<span></span>";
   const refresh =
     meta.entityId && isWebUrl(attributes.source_url)
-      ? `<button class="refresh" type="button">${tr("Aktualisieren", "Refresh")}</button>`
+      ? `<button class="refresh" type="button"><ha-icon icon="mdi:refresh"></ha-icon>${tr("Aktualisieren", "Refresh")}</button>`
       : "";
   const editButton =
     !forPrint && meta.entityId && meta.canEdit
-      ? `<button class="edit" type="button">${tr("Bearbeiten", "Edit")}</button>`
+      ? `<button class="edit" type="button"><ha-icon icon="mdi:pencil"></ha-icon>${tr("Bearbeiten", "Edit")}</button>`
       : "";
-  const printButton = `<button class="print" type="button">${tr("Drucken", "Print")}</button>`;
+  const printButton = `<button class="print" type="button"><ha-icon icon="mdi:printer"></ha-icon>${tr("Drucken", "Print")}</button>`;
   const favorite =
     !forPrint && meta.entityId
       ? `<button class="favorite-toggle${
@@ -3029,7 +3029,7 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
     Array.isArray(attributes.ingredients) && attributes.ingredients.length
       ? `<div class="shopping-row">
           <label class="only-missing"><input class="only-missing-input" type="checkbox" checked> ${tr("nur fehlende", "only missing")}</label>
-          <button class="shopping" type="button">${tr(
+          <button class="shopping" type="button"><ha-icon icon="mdi:cart-plus"></ha-icon>${tr(
             "Zutaten auf die Liste",
             "Add the ingredients"
           )}</button>
@@ -3050,7 +3050,7 @@ const detailHtml = (state, options, checked, servings, meta = {}) => {
     meta.cook &&
     Array.isArray(attributes.instructions) &&
     attributes.instructions.length
-      ? `<button class="cook-open" type="button">${tr("Kochen", "Cook")}</button>`
+      ? `<button class="cook-open" type="button"><ha-icon icon="mdi:stove"></ha-icon>${tr("Kochen", "Cook")}</button>`
       : "";
   const footer = forPrint
     ? ""
@@ -4023,7 +4023,8 @@ const STYLES = `<style>
   button.week-shopping { grid-column: 1 / -1; width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; }
   .plan-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
   button.suggest-week { width: 100%; min-height: 44px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; background: none; border: 1px solid var(--primary-color); color: var(--primary-color); cursor: pointer; }
-  .footer button { min-height: 34px; box-sizing: border-box; }
+  .footer button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; box-sizing: border-box; }
+  .footer button ha-icon { --mdc-icon-size: 18px; }
   .footer button.cook-open { background: var(--primary-color); border: 1px solid var(--primary-color); border-radius: 6px; padding: 6px 12px; font-family: inherit; font-size: 0.82rem; color: var(--text-primary-color, #fff); font-weight: 600; cursor: pointer; }
   .footer button.cook-open:hover { opacity: 0.9; }
   .cook-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; background: var(--card-background-color, #fff); overflow: hidden; }
