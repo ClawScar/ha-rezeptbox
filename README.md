@@ -403,6 +403,15 @@ verbietet ein eingeschränktes Konto (nur lesen oder mit einer Entitäts-Auswahl
 den Zugriff, wiederholt die Rezeptbox den Lesevorgang einmal als Integration,
 statt die Option zu verweigern.
 
+Am Handy und am Tablet ersetzt die Scantaste die Fototaste; am Rechner fehlt
+sie wie bisher. Sie öffnet eine Kameravorschau in der Karte, erkennt den Rand des Rezeptblatts oder
+der Tüte und schneidet das Foto gerade zu. Die Erkennung läuft im Browser. Die
+Bibliothek dafür (Scanic, MIT-Lizenz) liegt in
+`custom_components/recipe_box/www/vendor/` und braucht kein Internet. Bleibt
+der Rand unklar, wird das ganze Foto übernommen. Die Kamera braucht eine
+sichere Verbindung (HTTPS oder localhost); ohne Kamera im Browser öffnet die
+Taste wie bisher die Kamera-App des Geräts.
+
 Über **Foto hinzufügen** lässt sich ein Bild der Rezeptkarte auswählen
 oder direkt mit der Handy-Kamera aufnehmen; es wird vor dem Hochladen auf
 handliche Größe verkleinert und erscheint danach als Rezeptbild in Liste und

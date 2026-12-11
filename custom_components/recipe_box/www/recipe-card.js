@@ -2226,10 +2226,64 @@ const cameraCaptureAvailable = () => {
  * inline SVGs keep the card a single file and take the button colour. */
 const SCAN_CAMERA_ICON = `<svg class="scan-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
 const SCAN_FOLDER_ICON = `<svg class="scan-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+const SCAN_SCANNER_ICON = `<svg class="scan-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M3 12h18"/></svg>`;
+
+/* The phone's own document scanner belongs to the operating system and cannot
+ * be started by a web page. The card therefore brings its own viewfinder and
+ * crops the page with Scanic, a small MIT-licensed WebAssembly library that is
+ * served from the integration itself, so it also works offline. */
+const scannerAvailable = () => {
+  if (typeof navigator === "undefined" || typeof document === "undefined") {
+    return false;
+  }
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    return false;
+  }
+  try {
+    const canvas = document.createElement("canvas");
+    return typeof canvas.getContext === "function" && Boolean(canvas.getContext("2d"));
+  } catch (error) {
+    return false;
+  }
+};
+
+const scanicModuleUrl = () => {
+  try {
+    const own = Array.from(document.querySelectorAll("script[src]")).find((script) =>
+      /recipe-card\.js/.test(script.src)
+    );
+    if (own) return new URL("vendor/scanic.js", own.src).href;
+  } catch (error) {
+    /* The fallback below is the static path of this integration. */
+  }
+  return "/recipe_box/vendor/scanic.js";
+};
+
+let scanicScanner = null;
+let scanicPending = null;
+const loadDocumentScanner = () => {
+  if (scanicScanner) return Promise.resolve(scanicScanner);
+  if (!scanicPending) {
+    scanicPending = import(scanicModuleUrl())
+      .then((module) => {
+        const scanner = new module.Scanner();
+        return scanner.initialize().then(() => {
+          scanicScanner = scanner;
+          return scanner;
+        });
+      })
+      .catch((error) => {
+        scanicPending = null;
+        throw error;
+      });
+  }
+  return scanicPending;
+};
 
 const manualFormHtml = (edit = null, pages = [], aiRead = false) => {
   const cameraCapture = cameraCaptureAvailable();
   const photoLabel = tr("Foto aufnehmen", "Take photo");
+  const scanLabel = tr("Scannen und zuschneiden", "Scan and crop");
   const pickLabel = tr("Foto aus Dateien wählen", "Choose a photo file");
   return `<div class="manual data-section">
   <h3>${edit ? tr("Rezept bearbeiten", "Edit recipe") : tr("Eigenes Rezept", "Own recipe")}</h3>
@@ -2244,9 +2298,11 @@ const manualFormHtml = (edit = null, pages = [], aiRead = false) => {
       )}</p>
   <div class="scan">
     <div class="scan-bar">
-      ${cameraCapture
-        ? `<label class="scan-add scan-camera" title="${photoLabel}">${SCAN_CAMERA_ICON}<input class="scan-input scan-camera" type="file" accept="image/*" capture="environment" aria-label="${photoLabel}"></label>`
-        : ""}
+      ${cameraCapture && scannerAvailable()
+        ? `<button class="scan-add scan-open" type="button" title="${scanLabel}" aria-label="${scanLabel}">${SCAN_SCANNER_ICON}</button>`
+        : cameraCapture
+          ? `<label class="scan-add scan-camera" title="${photoLabel}">${SCAN_CAMERA_ICON}<input class="scan-input scan-camera" type="file" accept="image/*" capture="environment" aria-label="${photoLabel}"></label>`
+          : ""}
       <label class="scan-add scan-pick" title="${pickLabel}">${SCAN_FOLDER_ICON}<input class="scan-input" type="file" aria-label="${pickLabel}"></label>
       <button class="ocr-run" type="button"${pages.length ? "" : " disabled"}>${tr(
         "Text erkennen",
@@ -2262,8 +2318,8 @@ const manualFormHtml = (edit = null, pages = [], aiRead = false) => {
       "Read with AI (photos go to the AI set up in Home Assistant)"
     )}<input class="ocr-ai" type="checkbox"${aiRead ? " checked" : ""}></label>
     <p class="scan-hint">${tr(
-      `Gedruckte Rezeptkarten. Die Fototaste nimmt ein Bild pro Auswahl direkt auf, die Ordnertaste wählt eins aus dem Speicher – für eine weitere Seite erneut tippen. Das erste Foto wird das Rezeptfoto; ohne KI erkennt der Scanner keine Handschrift. Pro Durchlauf höchstens ${AI_SCAN_MAX_PAGES} Seiten.`,
-      `Printed recipe cards. The photo button takes one picture per pick, the folder button picks one from storage – tap again for another page. The first photo becomes the recipe photo; without AI the scanner cannot read handwriting. At most ${AI_SCAN_MAX_PAGES} pages per run.`
+      `Gedruckte Rezeptkarten. Die Kamerataste nimmt ein Bild pro Auswahl auf und schneidet Blatt oder Tüte automatisch zu, die Ordnertaste wählt eins aus dem Speicher – für eine weitere Seite erneut tippen. Das erste Foto wird das Rezeptfoto; ohne KI erkennt der Scanner keine Handschrift. Pro Durchlauf höchstens ${AI_SCAN_MAX_PAGES} Seiten.`,
+      `Printed recipe cards. The camera button takes a picture and crops the page or bag automatically, the folder button picks one from storage – tap again for another page. The first photo becomes the recipe photo; without AI the scanner cannot read handwriting. At most ${AI_SCAN_MAX_PAGES} pages per run.`
     )}</p>
     <ol class="ocr-pages">${ocrPagesHtml(pages)}</ol>
     <p class="scan-status" role="status"></p>
@@ -4067,6 +4123,17 @@ const STYLES = `<style>
    * input that script clicks. */
   label.scan-add { position: relative; overflow: hidden; }
   label.scan-add input.scan-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .scan-cam { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; gap: 12px; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: #000; color: #fff; }
+  .scan-cam-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .scan-cam-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .scan-cam-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .scan-cam-hint { margin: 0; font-size: 0.85rem; text-align: center; color: rgba(255, 255, 255, 0.8); }
+  .scan-cam-status { margin: 0; min-height: 1em; font-size: 0.8rem; text-align: center; color: rgba(255, 255, 255, 0.65); }
+  .scan-cam-actions { display: flex; gap: 8px; }
+  .scan-cam-actions button { flex: 1 1 120px; min-height: 48px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; font-family: inherit; cursor: pointer; }
+  button.scan-cam-cancel { background: none; border: 1px solid rgba(255, 255, 255, 0.4); color: #fff; }
+  button.scan-cam-shot { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); }
+  .scan-cam-actions button:disabled { opacity: 0.5; cursor: default; }
   button.ocr-run { background: var(--primary-color); color: var(--text-primary-color, #fff); border: none; border-radius: 8px; padding: 8px 14px; font-size: 0.85rem; cursor: pointer; }
   button.ocr-run[disabled] { opacity: 0.5; cursor: default; }
   label.scan-ai { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.8rem; color: var(--secondary-text-color); }
@@ -4211,6 +4278,11 @@ class RecipeBoxCard extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) return;
+    /* The viewfinder lives in the shadow root; a render would remove it. */
+    if (this._scanStream) {
+      this._renderPending = true;
+      return;
+    }
 
     if (!this._state) {
       this.shadowRoot.innerHTML = `${STYLES}
@@ -5687,6 +5759,8 @@ class RecipeBoxListCard extends HTMLElement {
     root.querySelectorAll("input.scan-input").forEach((input) => {
       this._attachScanInput(input);
     });
+    const scanOpen = root.querySelector("button.scan-open");
+    if (scanOpen) bindBusyButton(scanOpen, () => this._openScanner());
     const ocrRun = root.querySelector("button.ocr-run");
     if (ocrRun) bindBusyButton(ocrRun, () => this._scanPages());
     const ocrClear = root.querySelector("button.ocr-clear");
@@ -5808,6 +5882,239 @@ class RecipeBoxListCard extends HTMLElement {
         );
       }
     });
+  }
+
+  /* In-card viewfinder: a live preview with the detected page edge drawn on
+   * top. The photo is cropped to that edge before it joins the pages. */
+  async _openScanner() {
+    if (this._scanVideo || !this.shadowRoot) return;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      notify(this, tr("Diese Ansicht kann keine Kamera öffnen.", "This view cannot open a camera."));
+      return;
+    }
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+    } catch (error) {
+      notify(
+        this,
+        tr(
+          "Kamera nicht verfügbar. Bitte die Kamera im Browser erlauben oder ein Foto aus Dateien wählen.",
+          "Camera not available. Allow the camera in the browser or choose a photo file."
+        )
+      );
+      return;
+    }
+    const overlay = document.createElement("div");
+    overlay.className = "scan-cam";
+    overlay.innerHTML = `<div class="scan-cam-stage">
+        <video class="scan-cam-video" playsinline autoplay muted></video>
+        <canvas class="scan-cam-overlay"></canvas>
+      </div>
+      <p class="scan-cam-hint">${tr(
+        "Blatt oder Tüte ruhig in den Rahmen halten. Der Rand wird automatisch erkannt.",
+        "Hold the page or bag steady in the frame. The edge is found automatically."
+      )}</p>
+      <p class="scan-cam-status" role="status"></p>
+      <div class="scan-cam-actions">
+        <button class="scan-cam-cancel" type="button">${tr("Abbrechen", "Cancel")}</button>
+        <button class="scan-cam-shot" type="button">${tr("Aufnehmen", "Capture")}</button>
+      </div>`;
+    this.shadowRoot.appendChild(overlay);
+    const video = overlay.querySelector("video.scan-cam-video");
+    if (!video) {
+      stream.getTracks().forEach((track) => track.stop());
+      overlay.remove();
+      return;
+    }
+    this._scanOverlay = overlay;
+    this._scanVideo = video;
+    this._scanOverlayCanvas = overlay.querySelector("canvas.scan-cam-overlay");
+    this._scanStream = stream;
+    const say = (text) => {
+      const node = overlay.querySelector(".scan-cam-status");
+      if (node) node.textContent = text;
+    };
+    video.srcObject = stream;
+    try {
+      await video.play();
+    } catch (error) {
+      /* Autoplay may wait for the first frame; the stream still runs. */
+    }
+    const cancel = overlay.querySelector("button.scan-cam-cancel");
+    if (cancel) cancel.addEventListener("click", () => this._closeScanner());
+    const shot = overlay.querySelector("button.scan-cam-shot");
+    if (shot) shot.addEventListener("click", () => this._scanCapture(shot));
+    say(tr("Rand-Erkennung wird geladen …", "Loading edge detection …"));
+    try {
+      this._scanner = await loadDocumentScanner();
+      if (this._scanVideo) {
+        say(tr("Bereit. Der Rand wird live erkannt.", "Ready. The edge is detected live."));
+      }
+    } catch (error) {
+      this._scanner = null;
+      if (this._scanVideo) {
+        say(
+          tr(
+            "Rand-Erkennung nicht verfügbar. Das Foto wird unverändert übernommen.",
+            "Edge detection is not available. The photo is used as it is."
+          )
+        );
+      }
+    }
+    if (typeof setInterval === "function" && this._scanVideo) {
+      this._scanTimer = setInterval(() => {
+        if (this._scanBusy || !this._scanVideo || !this._scanner) return;
+        this._scanBusy = true;
+        this._scanDetect()
+          .catch(() => {})
+          .then(() => {
+            this._scanBusy = false;
+          });
+      }, 700);
+    }
+  }
+
+  async _scanDetect() {
+    const video = this._scanVideo;
+    if (!video || !this._scanner || !video.videoWidth) return;
+    const width = 420;
+    const height = Math.max(1, Math.round(video.videoHeight * (width / video.videoWidth)));
+    if (!this._scanDetectCanvas) {
+      this._scanDetectCanvas = document.createElement("canvas");
+    }
+    const small = this._scanDetectCanvas;
+    small.width = width;
+    small.height = height;
+    const context = small.getContext("2d");
+    if (!context) return;
+    context.drawImage(video, 0, 0, width, height);
+    const result = await this._scanner.scan(small, {
+      mode: "detect",
+      maxProcessingDimension: width,
+    });
+    if (result && result.success && result.corners) {
+      this._drawScanCorners(result.corners, width, height);
+    }
+  }
+
+  /* The corners belong to the small frame that was handed to the detector,
+   * not to the full video. */
+  _drawScanCorners(corners, width, height) {
+    const canvas = this._scanOverlayCanvas;
+    const video = this._scanVideo;
+    if (!canvas || !video || !video.videoWidth || !video.videoHeight) return;
+    if (!width || !height) return;
+    const boxWidth = video.clientWidth;
+    const boxHeight = video.clientHeight;
+    if (!boxWidth || !boxHeight) return;
+    canvas.width = boxWidth;
+    canvas.height = boxHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, boxWidth, boxHeight);
+    /* The video keeps its ratio, so the image sits inside the box with bars. */
+    const ratio = Math.min(boxWidth / video.videoWidth, boxHeight / video.videoHeight);
+    const drawnWidth = video.videoWidth * ratio;
+    const drawnHeight = video.videoHeight * ratio;
+    const left = (boxWidth - drawnWidth) / 2;
+    const top = (boxHeight - drawnHeight) / 2;
+    const points = [corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft];
+    if (points.some((point) => !point)) return;
+    context.beginPath();
+    points.forEach((point, index) => {
+      const x = left + (point.x / width) * drawnWidth;
+      const y = top + (point.y / height) * drawnHeight;
+      if (index) context.lineTo(x, y);
+      else context.moveTo(x, y);
+    });
+    context.closePath();
+    context.fillStyle = "rgba(3, 169, 244, 0.18)";
+    context.strokeStyle = "#03a9f4";
+    context.lineWidth = 3;
+    context.fill();
+    context.stroke();
+  }
+
+  async _scanCapture(button) {
+    const video = this._scanVideo;
+    if (!video || !video.videoWidth) return;
+    if (button) button.disabled = true;
+    const maxSide = 2000;
+    const factor = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+    const shot = document.createElement("canvas");
+    shot.width = Math.round(video.videoWidth * factor);
+    shot.height = Math.round(video.videoHeight * factor);
+    const context = shot.getContext("2d");
+    if (!context) {
+      if (button) button.disabled = false;
+      return;
+    }
+    context.drawImage(video, 0, 0, shot.width, shot.height);
+    let output = shot;
+    if (this._scanner) {
+      try {
+        const result = await this._scanner.scan(shot, {
+          mode: "extract",
+          output: "canvas",
+          maxProcessingDimension: maxSide,
+        });
+        if (result && result.success && result.output && result.output.toBlob) {
+          output = result.output;
+        }
+      } catch (error) {
+        /* No crop is better than no photo: the full frame is kept. */
+      }
+    }
+    const blob = await new Promise((resolve) => {
+      if (output.toBlob) output.toBlob(resolve, "image/jpeg", 0.9);
+      else resolve(null);
+    });
+    if (!blob) {
+      notify(
+        this,
+        tr("Das Foto konnte nicht gespeichert werden.", "The photo could not be saved.")
+      );
+      if (button) button.disabled = false;
+      return;
+    }
+    const file =
+      typeof File === "function"
+        ? new File([blob], `scan-${Date.now()}.jpg`, { type: "image/jpeg" })
+        : blob;
+    this._closeScanner();
+    this._addPhotos([file]);
+  }
+
+  _closeScanner() {
+    if (this._scanTimer && typeof clearInterval === "function") {
+      clearInterval(this._scanTimer);
+    }
+    this._scanTimer = null;
+    if (this._scanStream && this._scanStream.getTracks) {
+      this._scanStream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (error) {
+          /* The track is already stopped. */
+        }
+      });
+    }
+    this._scanStream = null;
+    if (this._scanOverlay && this._scanOverlay.parentNode) {
+      this._scanOverlay.parentNode.removeChild(this._scanOverlay);
+    }
+    this._scanOverlay = null;
+    this._scanVideo = null;
+    this._scanOverlayCanvas = null;
+    this._flushPendingRender();
   }
 
   /* Applies the render that was skipped while the picker was open. */
@@ -6960,6 +7267,7 @@ class RecipeBoxListCard extends HTMLElement {
   disconnectedCallback() {
     this._removeCookKeys();
     this._setWakeLock(false);
+    this._closeScanner();
   }
 
   _renderDetail(entry) {
